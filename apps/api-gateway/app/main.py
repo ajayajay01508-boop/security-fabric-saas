@@ -3,7 +3,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from app.database import init_db
-from app.routers import auth, alerts, payments, telemetry, websocket, metrics, admin
+from app.routers import (
+    admin,
+    alerts,
+    analytics,
+    auth,
+    health,
+    incidents,
+    integrations,
+    metrics,
+    payments,
+    telemetry,
+    websocket,
+)
 from app.services.kafka_service import kafka_producer
 from app.services.redis_service import redis_client
 from app.middleware.logging import RequestLoggingMiddleware
@@ -49,11 +61,10 @@ app.include_router(telemetry.router, prefix="/telemetry", tags=["Telemetry"])
 app.include_router(websocket.router, prefix="/ws",        tags=["WebSocket"])
 app.include_router(metrics.router,                        tags=["Observability"])
 app.include_router(admin.router,    prefix="/admin",     tags=["Admin"])
-
-
-@app.get("/health", tags=["Health"])
-async def health_check():
-    return {"status": "healthy", "service": "api-gateway", "version": "1.0.0"}
+app.include_router(health.router,                         tags=["Health"])
+app.include_router(incidents.router, prefix="/incidents", tags=["Incidents"])
+app.include_router(analytics.router, prefix="/analytics", tags=["Analytics"])
+app.include_router(integrations.router, prefix="/integrations", tags=["Integrations"])
 
 
 @app.get("/", include_in_schema=False)

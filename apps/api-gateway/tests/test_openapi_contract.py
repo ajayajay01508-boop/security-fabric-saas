@@ -18,6 +18,9 @@ def test_critical_operations_remain_in_contract():
         "/alerts/{alert_id}/resolve": "patch",
         "/telemetry/ingest": "post",
         "/health": "get",
+        "/incidents": "get",
+        "/analytics/threat-distribution": "get",
+        "/integrations/events/{provider}": "post",
     }
     for path, method in required.items():
         assert path in paths, f"missing API path: {path}"
@@ -41,4 +44,3 @@ async def test_invalid_telemetry_payload_has_stable_validation_contract(client, 
     detail = response.json()["detail"]
     assert isinstance(detail, list)
     assert all({"loc", "msg", "type"} <= item.keys() for item in detail)
-
