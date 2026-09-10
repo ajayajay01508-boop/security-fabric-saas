@@ -24,17 +24,17 @@ class KafkaProducerService:
 
     async def stop(self):
         if self._producer:
-            await self._producer.stop()
-            logger.info("Kafka producer stopped")
+            try:
+                await self._producer.stop()
+            finally:
+                self._producer = None
+                logger.info("Kafka producer stopped")
 
     async def send(self, topic: str, value: dict, key: str | None = None):
         if not self._producer:
-            logger.warning("Kafka producer not started, skipping message")
-            return
-        try:
-            await self._producer.send_and_wait(topic, value=value, key=key)
-        except Exception as e:
-            logger.error(f"Failed to send Kafka message: {e}")
+            raise RuntimeError("Kafka producer is not available")
+        # Callers must see delivery failures before acknowledging the request.
+        return await self._producer.send_and_wait(topic, value=value, key=key)
 
 
 kafka_producer = KafkaProducerService()

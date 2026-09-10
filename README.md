@@ -3,13 +3,15 @@
 [![Quality Gates](https://github.com/ajayajay01508-boop/security-fabric-saas/actions/workflows/quality.yml/badge.svg)](https://github.com/ajayajay01508-boop/security-fabric-saas/actions/workflows/quality.yml)
 ![Branch-aware coverage](https://img.shields.io/badge/branch--aware%20coverage-82%25-brightgreen)
 
-> **Real-time threat detection infrastructure. ML-powered. Multi-cloud. Production-grade.**
+> **A portfolio implementation of telemetry ingestion, ML-assisted detection, and operational dashboards.**
 
-A distributed security intelligence platform that ingests network telemetry, runs quantized ML inference at the edge, and delivers sub-second threat alerts across voice, push, and email channels — orchestrated across AWS, Azure, and GCP with automated failover. [Live demo](https://cloud-guard-de7c7.web.app/)
+A FastAPI/Kafka application with a React dashboard, a scikit-learn GradientBoosting detector, and deployment templates for AWS, Azure, and GCP. The bundled model is trained on 2,000 synthetic samples with scikit-learn 1.4.2; its synthetic evaluation is not evidence of real-world security accuracy. Attack categories are heuristic, not learned multiclass predictions.
+
+Cloud failover, Stripe billing, voice, email, and push delivery require credentials and independent deployment validation. Readiness probes check live services; unmeasured dashboard metrics remain unknown instead of being simulated.
 
 ## Verified quality evidence
 
-- 214 Python/API/service/load-harness tests pass at 82% branch-aware coverage; CI enforces an 80% minimum.
+- 216 Python/API/service/load-harness tests pass at 82% branch-aware coverage; CI enforces an 80% minimum.
 - 12 critical browser workflows run across Chromium, Firefox, WebKit and a Pixel 7 mobile-browser profile in CI (48 project/test combinations).
 - CodeQL scans Python and JavaScript/TypeScript on pull requests and weekly.
 - API responses include correlation IDs and defensive browser security headers.
@@ -109,13 +111,13 @@ The single entry point for all client traffic. Handles authentication, routes to
 ---
 
 ### `services/ai-detection-engine` — ML Inference Service
-Consumes raw telemetry events from Kafka, runs them through quantized PyTorch/ONNX models, and emits threat classifications back to the event bus.
+Consumes telemetry from Kafka, applies a GradientBoosting binary detector (or documented heuristic fallback), and emits threat events. ONNX loading is optional; no quantized PyTorch artifact is bundled.
 
 | Technology | Role |
 |---|---|
-| PyTorch / ONNX | Model training and optimized inference |
+| scikit-learn / optional ONNX | Training and inference |
 | Kafka Consumer | Event ingestion |
-| Quantized Models | Low-latency inference at edge |
+| Synthetic demo model | Demonstration pipeline, not validated threat accuracy |
 
 **Pipeline:** `Kafka topic → processor.py → model inference → threat event`
 

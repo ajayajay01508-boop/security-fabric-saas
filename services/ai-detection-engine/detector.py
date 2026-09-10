@@ -147,7 +147,7 @@ class ThreatDetector:
 
         _SUSP = {22, 23, 3389, 445, 1433, 3306, 5432, 6379, 27017, 9200, 4444, 1337}
         is_susp     = 1 if dst_port in _SUSP else 0
-        protocol_id = 1 if protocol in ("telnet", "ftp", "ssh") else 0
+        protocol_id = 1 if protocol in SUSPICIOUS_PROTOCOLS else 0
         bpp         = bytes_sent / packets
         port_ratio  = src_port / max(dst_port, 1)
 
@@ -167,14 +167,17 @@ class ThreatDetector:
 
         is_threat = confidence > 0.5
         severity = "critical" if confidence > 0.85 else "high" if confidence > 0.65 else "medium" if confidence > 0.50 else "low"
-        classification = THREAT_CLASSIFICATIONS[int(confidence * 10) % len(THREAT_CLASSIFICATIONS)]
+        heuristic = self._heuristic_predict(event)
+        classification = "Benign Traffic"
+        if is_threat:
+            classification = heuristic["classification"] if heuristic["is_threat"] else "Suspicious Traffic"
 
         return {
             "is_threat": is_threat,
             "confidence": round(confidence, 3),
             "severity": severity,
             "classification": classification,
-            "description": f"ML model detected {classification} with {confidence:.1%} confidence",
+            "description": f"Binary demonstration-model score: {confidence:.1%}; category is heuristic, not a learned attack family",
         }
 
     def predict(self, event: dict) -> dict:

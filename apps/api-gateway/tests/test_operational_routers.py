@@ -14,7 +14,10 @@ async def test_health_router_contract(client):
 
 
 async def test_readiness_reports_required_infrastructure(client):
-    response = await client.get("/health/readiness")
+    with patch("app.routers.health.redis_client") as redis, patch("app.routers.health.kafka_producer") as kafka:
+        redis._client.ping = AsyncMock(return_value=True)
+        kafka._producer.client.force_metadata_update = AsyncMock()
+        response = await client.get("/health/readiness")
     assert response.status_code == 200
     assert response.json()["status"] == "ready"
     assert response.json()["checks"] == {
@@ -105,3 +108,25 @@ def test_gateway_exposes_eleven_router_modules():
     }
     registered_paths = {route.path for route in app.routes}
     assert expected_paths <= registered_paths
+
+
+async def test_readiness_rejects_unavailable_dependencies(client):
+    with patch("app.routers.health.redis_client") as redis, patch("app.routers.health.kafka_producer") as kafka:
+        redis._client.ping = AsyncMock(side_effect=ConnectionError("offline"))
+        kafka._producer = None
+        response = await client.get("/health/readiness")
+    assert response.status_code == 503
+    assert response.json()["checks"] == {"database": True, "redis": False, "kafka": False}
+
+async def test_kafka_failures_are_not_acknowledged():
+    import pytest
+    from app.services.kafka_service import KafkaProducerService
+    service = KafkaProducerService()
+    with pytest.raises(RuntimeError):
+        await service.send("events", {})
+    service._producer = AsyncMock()
+    service._producer.send_and_wait.side_effect = ConnectionError("offline")
+    with pytest.raises(ConnectionError):
+        await service.send("events", {})
+    await service.stop()
+    assert service._producer is None

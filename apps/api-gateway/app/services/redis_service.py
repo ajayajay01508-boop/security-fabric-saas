@@ -2,7 +2,6 @@ import redis.asyncio as aioredis
 from app.core.config import settings
 import json
 import time
-import random
 
 
 class RedisService:
@@ -24,14 +23,18 @@ class RedisService:
         return await self._client.get(key)
 
     async def get_metrics(self) -> dict:
-        """Return platform metrics for dashboard streaming."""
+        """Read persisted counters; leave unmeasured quantities unknown."""
+        events, threats, latency = await self._client.mget(
+            "metrics:events_processed", "metrics:threats_detected", "metrics:last_inference_ms"
+        )
         return {
             "timestamp": time.time(),
-            "threats_per_minute": random.randint(0, 50),
-            "events_processed": random.randint(1000, 5000),
-            "active_connections": random.randint(1, 100),
-            "kafka_lag": random.randint(0, 500),
-            "inference_latency_ms": round(random.uniform(10, 80), 2),
+            "events_processed": int(events) if events is not None else None,
+            "threats_detected": int(threats) if threats is not None else None,
+            "inference_latency_ms": float(latency) if latency is not None else None,
+            "threats_per_minute": None,
+            "active_connections": None,
+            "kafka_lag": None,
         }
 
     async def close(self):
