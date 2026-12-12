@@ -1,4 +1,4 @@
-name: Deploy CloudGuard to GitHub Pages
+name: Deploy Cloud Zeus to GitHub Pages
 
 on:
   push:

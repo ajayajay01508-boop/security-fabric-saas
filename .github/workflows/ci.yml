@@ -1,0 +1,22 @@
+name: Cloud Zeus CI (ML Benchmark & Control Plane Checks)
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install numpy fastapi pydantic httpx pytest
+      - name: Run 100k ML Benchmark
+        run: python3 ml/benchmark_100k.py
+      - name: Run Control Plane Tests
+        run: pytest -q tests/test_autoplane.py
