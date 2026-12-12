@@ -11,6 +11,10 @@ def test_health_and_posture():
     p = client.get("/api/cloud/posture")
     assert p.status_code == 200 and "aws" in p.json()["providers"]
 
+def test_aws_readonly_probe():
+    r = client.get("/api/cloud/aws/live-check")
+    assert r.status_code == 200 and "mode" in r.json()
+
 def test_remediate_and_report():
     r = client.post("/api/cloud/remediate", json={"provider": "all", "action": "auto-heal"})
     assert r.status_code == 200

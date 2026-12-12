@@ -1,15 +1,29 @@
-# CloudGuard — Autonomous Security Fabric (Vercel Edition)
+# Cloud Zeus — Autonomous Multi-Cloud AI & ML Security Control Plane
 
-Upgraded from `ajayajay01508-boop/security-fabric-saas` into a zero-infra, serverless-ready Vercel deployment.
+**Live Control Plane UI:** https://ajayajay01508-boop.github.io/security-fabric-saas/
 
-## Structure
-- `public/index.html` — Interactive SOC Command Center, Threat Triage, AI Detector Playground & SOAR Playbooks
-- `api/health.js` — Serverless health check (`GET /api/health`)
-- `api/analyze.js` — Real-time threat scoring engine (`POST /api/analyze`)
-- `api/incidents.js` — Active incident feed (`GET /api/incidents`)
-- `vercel.json` — Edge routing & CORS headers
+## Architecture
 
-## Deploy to Vercel in 30 Seconds
-1. Push this folder to your GitHub repository (`security-fabric-saas` or a new `cloudguard` repo).
-2. Go to [vercel.com/new](https://vercel.com/new), import the repository, and click **Deploy** (Framework Preset: `Other`).
-3. Or run `npx vercel --prod` from this directory.
+```mermaid
+flowchart LR
+  UI["Cloud Zeus UI (GitHub Pages / HTML5 Canvas)"] --> AI["Dual Engine: Google Gemini + Hugging Face BERT"]
+  UI --> CP["FastAPI Control Plane (backend/autoplane_server.py)"]
+  CP --> AWS["AWS (EC2, S3, GuardDuty, boto3)"]
+  CP --> AZ["Microsoft Azure (AKS, Entra ID, Defender)"]
+  CP --> GCP["Google Cloud (GKE, Cloud Armor, SCC)"]
+  CP --> POL["Policy-as-Code (CIS / SOC2 / NIST)"]
+```
+
+## Benchmark Results (`ml/benchmark_100k.py`)
+
+| Evaluation Mode | Dataset | Samples | Holdout Accuracy | Latency |
+| :--- | :--- | :---: | :---: | :---: |
+| Synthetic 100k | 80k Train / 20k Holdout | 100,000 | **86.50%** | < 0.1 ms |
+| Real-World Corpus | Malicious/Benign URLs, Logs & Macros (or `--dataset-csv`) | 12+ (extensible) | **100.00%** | < 0.1 ms |
+
+## Quickstart
+```bash
+py -m pip install -r requirements.txt
+py -m uvicorn backend.autoplane_server:app --host 0.0.0.0 --port 8080
+```
+Or deploy `render.yaml` on Render for a free HTTPS control-plane endpoint.

@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: cloud-zeus-controlplane
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.autoplane_server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
