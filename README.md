@@ -1,6 +1,8 @@
 # Cloud Zeus — Autonomous Multi-Cloud AI & ML Security Control Plane
 
 **Live Control Plane UI:** https://ajayajay01508-boop.github.io/security-fabric-saas/
+**Live FastAPI Backend (Render):** https://cloud-zeus-controlplane.onrender.com
+**Interactive Swagger API Docs:** https://cloud-zeus-controlplane.onrender.com/docs
 
 ## Architecture
 
