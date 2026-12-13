@@ -22,6 +22,7 @@ class Alert(Base):
     __tablename__ = "alerts"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(String(36), ForeignKey("tenants.id"), nullable=True, index=True)
     threat_id = Column(String, unique=True, index=True)
     severity = Column(Enum(SeverityLevel), nullable=False)
     status = Column(Enum(AlertStatus), default=AlertStatus.OPEN)

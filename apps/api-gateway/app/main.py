@@ -7,13 +7,16 @@ from app.routers import (
     admin,
     alerts,
     analytics,
+    audit,
     auth,
+    cloud,
     health,
     incidents,
     integrations,
     metrics,
     payments,
     telemetry,
+    tenants,
     websocket,
 )
 from app.services.kafka_service import kafka_producer
@@ -65,6 +68,11 @@ app.include_router(health.router,                         tags=["Health"])
 app.include_router(incidents.router, prefix="/incidents", tags=["Incidents"])
 app.include_router(analytics.router, prefix="/analytics", tags=["Analytics"])
 app.include_router(integrations.router, prefix="/integrations", tags=["Integrations"])
+
+# Cloud Zeus 2.0 versioned API routes
+app.include_router(tenants.router, prefix="/api/v1/tenants", tags=["Tenants"])
+app.include_router(audit.router,   prefix="/api/v1/audit",   tags=["Audit"])
+app.include_router(cloud.router,   prefix="/api/v1/cloud",   tags=["Cloud"])
 
 
 @app.get("/", include_in_schema=False)
