@@ -11,6 +11,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { TelemetryPage } from "./pages/TelemetryPage";
+import { ZeusAnalystPage } from "./pages/ZeusAnalystPage";
 
 function ProtectedRoute({ children }: { children: JSX.Element }) {
   const { user, loading } = useAuth();
@@ -43,6 +44,7 @@ function AppRoutes() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
         <Route path="/cloud" element={<CloudPage />} />
+        <Route path="/zeus" element={<ZeusAnalystPage />} />
         <Route path="/telemetry" element={<TelemetryPage />} />
         <Route path="/billing" element={<BillingPage />} />
       </Route>

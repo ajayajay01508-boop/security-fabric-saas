@@ -2,7 +2,7 @@ import { Outlet, NavLink } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useThreatStream } from '../../hooks/useWebSocket'
 import {
-  LayoutDashboard, Bell, Cloud, Activity, CreditCard,
+  LayoutDashboard, Bell, Cloud, BrainCircuit, Activity, CreditCard,
   LogOut, Shield, Wifi, WifiOff, Circle
 } from 'lucide-react'
 import clsx from 'clsx'
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/alerts',    icon: Bell,            label: 'Alerts' },
   { to: '/cloud',     icon: Cloud,           label: 'Cloud AWS' },
+  { to: '/zeus',      icon: BrainCircuit,    label: 'Zeus Analyst' },
   { to: '/telemetry', icon: Activity,        label: 'Telemetry' },
   { to: '/billing',   icon: CreditCard,      label: 'Billing' },
 ]

@@ -31,3 +31,12 @@
 1. Integrate `google-genai` (Gemini) investigation reasoning and Hugging Face BERT threat classification in `services/ai-detection-engine`.
 2. Add evidence-grounded risk scoring and pgvector retrieval scoped by `tenant_id`.
 3. Wire Zeus AI Analyst UI panel to OCSF findings and incidents.
+
+## Phase 3: Zeus Intelligence Core — COMPLETE
+- [x] Audited `services/ai-detection-engine` and quarantined `detector.pkl` (`sklearn 1.4.2` vs `1.9.1` mismatch) in `docs/ai/MODEL_EVALUATION.md`.
+- [x] Implemented `GeminiProvider` (`gemini-4-hydrogen`, `google-genai >= 2.34.0`, Interactions API, `store=False`, `HIGH`/`XHIGH` reasoning, secret redaction, schema + evidence validation).
+- [x] Implemented `BertClassifier` (8-class taxonomy, Transformers/PyTorch + ONNX support, explicit failure/unavailable reporting) and `ModelEvaluationService` (leakage validation, precision/recall/F1/PR-AUC/FPR/ECE/latency).
+- [x] Implemented `AnomalyDetector` (`IsolationForest` + 8 structured numerical features), `EventCorrelationEngine`, and deterministic `RiskScoringEngine` (`risk-v1.0.0`).
+- [x] Implemented tenant-isolated RAG (`DocumentIngestionService`, `DocumentChunker`, `EmbeddingProvider`, `EmbeddingRepository` with PostgreSQL RLS context, `EvidenceRetriever`, `RAGContextBuilder` with prompt-injection delimiters).
+- [x] Implemented `ZeusModelRouter`, `InvestigationOrchestrator`, `AIAnalysisWorker` (Kafka topics `findings.analysis.requested.v1`, `findings.classified.v1`, `findings.anomaly.detected.v1`, `incidents.investigation.completed.v1`, `intelligence.failed.v1`), and Alembic migration `003_zeus_intelligence_core`.
+- [x] Added `/api/v1/findings/{id}/classify|analyze|analysis`, `/api/v1/incidents/{id}/investigate|investigation`, `/api/v1/zeus/query|health|models|usage`, `/api/v1/knowledge/sources`, and React `ZeusAnalystPage` (`/zeus`).

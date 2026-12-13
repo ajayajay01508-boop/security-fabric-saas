@@ -17,3 +17,9 @@ prometheus-client==0.20.0
 structlog==24.1.0
 
 boto3==1.44.23
+google-genai>=2.34.0
+pgvector==0.3.6
+transformers>=4.44.0
+torch>=2.2.0
+scikit-learn>=1.5.0
+onnxruntime>=1.18.0

@@ -12,6 +12,7 @@ from app.routers import (
     cloud,
     health,
     incidents,
+    intelligence,
     integrations,
     metrics,
     payments,
@@ -73,6 +74,7 @@ app.include_router(integrations.router, prefix="/integrations", tags=["Integrati
 app.include_router(tenants.router, prefix="/api/v1/tenants", tags=["Tenants"])
 app.include_router(audit.router,   prefix="/api/v1/audit",   tags=["Audit"])
 app.include_router(cloud.router,   prefix="/api/v1/cloud",   tags=["Cloud"])
+app.include_router(intelligence.router, prefix="/api/v1", tags=["Zeus Intelligence"])
 
 
 @app.get("/", include_in_schema=False)

@@ -143,3 +143,119 @@ export const cloudApi = {
   getFinding: (findingId: string) =>
     api.get<CloudFinding>(`/api/v1/cloud/findings/${findingId}`),
 }
+
+// ─── Zeus Intelligence Core (Phase 3) ────────────────────────────
+export interface ZeusAnalysisBundle {
+  finding_id: string
+  classification: {
+    id: string
+    label: string
+    confidence: number
+    calibrated_probability: number
+    probabilities: Record<string, number>
+    model_name: string
+    model_version: string
+    status: string
+    error_message?: string | null
+  } | null
+  anomaly: {
+    id: string
+    anomaly_score: number
+    is_anomalous: boolean
+    detector_name: string
+    detector_version: string
+    feature_references: Record<string, number>
+    detected_signals: string[]
+    status: string
+  } | null
+  risk_assessment: {
+    id?: string
+    score: number
+    severity: string
+    scoring_version: string
+    contributing_factors: Array<{
+      factor: string
+      weight: number
+      raw_value: unknown
+      contribution: number
+      evidence_ref?: string | null
+    }>
+    evidence_references: string[]
+  } | null
+  investigation: {
+    id: string
+    status: string
+    severity: string
+    summary: string
+    correlation_id: string
+    structured_payload: {
+      observed_facts?: Array<{ statement: string; evidence_ref: string }>
+      inferences?: Array<{ statement: string; supporting_fact_refs: string[] }>
+      hypotheses?: Array<{ statement: string; requires_validation: boolean; validation_steps: string[] }>
+      recommended_actions?: Array<{
+        title: string
+        category: string
+        priority: string
+        rationale: string
+        requires_human_approval: boolean
+        evidence_refs: string[]
+      }>
+      possible_attack_techniques?: string[]
+    }
+    model_metadata: {
+      provider?: string
+      model_id?: string
+      reasoning_level?: string | null
+      prompt_tokens?: number
+      output_tokens?: number
+      latency_ms?: number
+      status?: string
+    }
+    confidence_metadata: {
+      overall_confidence?: number
+      evidence_completeness?: number
+      calibration_note?: string
+    }
+    created_at?: string | null
+  } | null
+  evidence?: Array<{
+    id: string
+    source_type: string
+    source_reference: string
+    excerpt: string
+    correlation_reason?: string | null
+  }>
+  related_finding_ids?: string[]
+}
+
+export interface KnowledgeSource {
+  id: string
+  title: string
+  source_type: string
+  source_reference: string
+  content_hash: string
+  embedding_model: string
+  embedding_version: string
+  created_at?: string | null
+}
+
+export const zeusApi = {
+  health: () => api.get('/api/v1/zeus/health'),
+  models: () => api.get('/api/v1/zeus/models'),
+  usage: () => api.get('/api/v1/zeus/usage'),
+  classifyFinding: (findingId: string) =>
+    api.post(`/api/v1/findings/${findingId}/classify`),
+  analyzeFinding: (findingId: string) =>
+    api.post<ZeusAnalysisBundle>(`/api/v1/findings/${findingId}/analyze`),
+  getFindingAnalysis: (findingId: string) =>
+    api.get<ZeusAnalysisBundle>(`/api/v1/findings/${findingId}/analysis`),
+  query: (data: { question: string; finding_id?: string; incident_id?: string }) =>
+    api.post('/api/v1/zeus/query', data),
+  listKnowledge: () => api.get<KnowledgeSource[]>('/api/v1/knowledge/sources'),
+  addKnowledge: (data: {
+    title: string
+    source_type: string
+    source_reference: string
+    content: string
+  }) => api.post<KnowledgeSource>('/api/v1/knowledge/sources', data),
+}
