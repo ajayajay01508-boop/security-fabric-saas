@@ -47,6 +47,8 @@ export function AttackGraphPage() {
   const [tab, setTab] = useState<TabId>("overview");
   const [selectedPathId, setSelectedPathId] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<any | null>(null);
+  const [nodeSearch, setNodeSearch] = useState("");
+  const [provFilter, setProvFilter] = useState("all");
 
   const overviewQ = useQuery({
     queryKey: ["attack-graph", "overview"],
@@ -101,8 +103,16 @@ export function AttackGraphPage() {
   });
 
   const flowElements = useMemo(() => {
-    const rawNodes: any[] = nodesQ.data?.items || [];
-    const rawEdges: any[] = edgesQ.data?.items || [];
+    const q = nodeSearch.trim().toLowerCase();
+    const rawNodes: any[] = (nodesQ.data?.items || []).filter(
+      (n: any) => !q || String(n.label).toLowerCase().includes(q) || String(n.external_id).toLowerCase().includes(q) || String(n.node_type).toLowerCase().includes(q)
+    );
+    const rawEdges: any[] = (edgesQ.data?.items || []).filter(
+      (e: any) => provFilter === "all" || e.provenance === provFilter
+    );
+    const highlightedNodeIds = new Set<string>(
+      (pathDetailQ.data?.path?.steps || []).map((st: any) => st.node_id)
+    );
 
     // Deterministic layered layout by role (entry -> network/compute -> iam -> crown_jewel)
     const bucketX = (n: any) => {
@@ -145,7 +155,8 @@ export function AttackGraphPage() {
         },
         style: {
           background: "#111827",
-          border: `1.5px solid ${color}`,
+          border: highlightedNodeIds.has(n.id) ? '2.5px solid #a855f7' : `1.5px solid ${color}`,
+          opacity: highlightedNodeIds.size > 0 && !highlightedNodeIds.has(n.id) ? 0.35 : 1,
           borderRadius: 8,
           padding: 8,
           width: 200,
@@ -176,7 +187,7 @@ export function AttackGraphPage() {
       });
 
     return { rfNodes, rfEdges };
-  }, [nodesQ.data, edgesQ.data]);
+  }, [nodesQ.data, edgesQ.data, nodeSearch, provFilter, pathDetailQ.data]);
 
   const ov = overviewQ.data;
   const sev = ov?.severity_breakdown || { critical: 0, high: 0, medium: 0, low: 0 };
@@ -297,7 +308,30 @@ export function AttackGraphPage() {
 
       {/* Interactive React Flow Graph Explorer */}
       {tab === "graph" && (
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2 items-center">
+            <input
+              type="text"
+              value={nodeSearch}
+              onChange={(e) => setNodeSearch(e.target.value)}
+              placeholder="Search nodes by label, ARN, or type..."
+              aria-label="Search graph nodes"
+              className="px-3 py-1.5 rounded bg-fabric-surface border border-fabric-border text-xs text-white w-64"
+            />
+            <select
+              value={provFilter}
+              onChange={(e) => setProvFilter(e.target.value)}
+              aria-label="Filter edge provenance"
+              className="px-2.5 py-1.5 rounded bg-fabric-surface border border-fabric-border text-xs text-white"
+            >
+              <option value="all">All Provenance</option>
+              <option value="observed">Observed</option>
+              <option value="provider_reported">Provider Reported</option>
+              <option value="policy_derived">Policy Derived</option>
+              <option value="inferred_potential">Inferred Potential</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div className="lg:col-span-3 h-[560px] bg-[#0b0f19] border border-fabric-border rounded-lg overflow-hidden">
             <ReactFlow
               nodes={flowElements.rfNodes}
@@ -327,6 +361,7 @@ export function AttackGraphPage() {
               <p className="text-xs text-fabric-dim">Click any node in the graph to inspect its metadata and provenance.</p>
             )}
           </div>
+        </div>
         </div>
       )}
 

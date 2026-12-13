@@ -1,4 +1,5 @@
 """CloudGraphIngestionService orchestrating discovery -> normalization -> graph engine -> MITRE -> DB."""
+import time
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +13,7 @@ from app.connectors.aws.fixtures import build_synthetic_aws_discovery_payload
 from app.connectors.aws.session import AwsCredentialProvider, AwsSessionFactory
 from app.models.audit import AuditEvent
 from app.models.cloud import CloudConnection
+from app.routers.metrics import record_attack_graph_ingestion
 
 
 class CloudGraphIngestionService:
@@ -41,8 +43,11 @@ class CloudGraphIngestionService:
     ) -> dict[str, Any]:
         await self.repository.ensure_mitre_techniques(db, self.stix_repo.list_techniques())
 
+        t_start = time.perf_counter()
         bundle = self.normalizer.normalize(payload)
+        t_trav0 = time.perf_counter()
         critical_assets, attack_paths, chokepoints = self.engine.compute(bundle.nodes, bundle.edges)
+        trav_s = time.perf_counter() - t_trav0
 
         mitre_by_path = {
             cp.path_hash: self.mitre_mapper.map_edges(cp.edges)
@@ -109,6 +114,16 @@ class CloudGraphIngestionService:
         await db.commit()
         await db.refresh(snapshot)
 
+        record_attack_graph_ingestion(
+            tenant_id=tenant_id,
+            source_mode=payload.source_mode,
+            duration_s=time.perf_counter() - t_start,
+            traversal_s=trav_s,
+            node_count=len(bundle.nodes),
+            edge_count=len(bundle.edges),
+            expired_count=expired_count,
+            path_count=len(attack_paths),
+        )
         return {
             "snapshot_id": snapshot.id,
             "snapshot_version": snapshot.snapshot_version,

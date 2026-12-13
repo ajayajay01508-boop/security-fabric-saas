@@ -157,6 +157,7 @@ class AttackPathScoringService:
         entry_node: GraphNodeContract,
         target_node: GraphNodeContract,
         edges: list[GraphEdgeContract],
+        stale_edge_count: int = 0,
     ) -> tuple[float, str, list[AttackPathFactor]]:
         factors: list[AttackPathFactor] = []
 
@@ -240,6 +241,17 @@ class AttackPathScoringService:
             )
         )
 
+        if stale_edge_count > 0:
+            stale_pen = -min(10.0, float(stale_edge_count) * 4.0)
+            factors.append(
+                AttackPathFactor(
+                    factor="stale_evidence_penalty",
+                    weight=1.0,
+                    raw_value=stale_edge_count,
+                    contribution=stale_pen,
+                )
+            )
+
         total = round(max(0.0, min(100.0, sum(f.contribution for f in factors))), 2)
         if total >= 85.0:
             sev = "critical"
@@ -255,9 +267,10 @@ class AttackPathScoringService:
 class GraphTraversalService:
     """NetworkX-backed bounded path discovery with cycle prevention and K-shortest paths."""
 
-    def __init__(self, max_depth: int = 6, k_per_pair: int = 3):
+    def __init__(self, max_depth: int = 6, k_per_pair: int = 3, max_paths_total: int = 200):
         self.max_depth = max_depth
         self.k_per_pair = k_per_pair
+        self.max_paths_total = max_paths_total
 
     def build_nx_graph(
         self,
@@ -307,6 +320,8 @@ class GraphTraversalService:
                 try:
                     gen = nx.shortest_simple_paths(g, src, dst, weight="weight")
                     for path in islice(gen, self.k_per_pair):
+                        if len(discovered) >= self.max_paths_total:
+                            return discovered
                         if len(path) - 1 > self.max_depth:
                             continue
                         t = tuple(path)
@@ -334,8 +349,8 @@ class ExposureAnalysisService:
 class AttackPathEngine:
     """End-to-end Attack Path Engine combining traversal, validation, and deterministic scoring."""
 
-    def __init__(self, max_depth: int = 6, k_per_pair: int = 3):
-        self.traversal = GraphTraversalService(max_depth=max_depth, k_per_pair=k_per_pair)
+    def __init__(self, max_depth: int = 6, k_per_pair: int = 3, max_paths_total: int = 200):
+        self.traversal = GraphTraversalService(max_depth=max_depth, k_per_pair=k_per_pair, max_paths_total=max_paths_total)
         self.validator = PathValidationService()
         self.scorer = AttackPathScoringService()
         self.critical_discovery = CriticalAssetDiscovery()

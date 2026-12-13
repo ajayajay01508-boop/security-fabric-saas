@@ -567,6 +567,14 @@ class PermissionRelationshipBuilder:
         for ident_arn, perms in all_identities:
             allows = set(perms.get("effective_allows", []))
             is_admin = bool(perms.get("has_wildcard_admin"))
+            certainty = perms.get("certainty_state", "potentially_grants_access")
+            is_uncertain = certainty in {"access_uncertain", "potentially_grants_access"}
+            edge_prov = (
+                ProvenanceKind.INFERRED_POTENTIAL
+                if is_uncertain
+                else ProvenanceKind.POLICY_DERIVED
+            )
+            edge_conf = 0.65 if certainty == "access_uncertain" else (0.8 if is_uncertain else 0.95)
             if is_admin or any(a.startswith("s3:Get") or a == "s3:*" for a in allows):
                 for b in payload.s3_buckets:
                     edges.append(
@@ -574,8 +582,10 @@ class PermissionRelationshipBuilder:
                             source_external_id=ident_arn,
                             target_external_id=f"arn:aws:s3:::{b.get('Name')}",
                             edge_type=EdgeType.CAN_READ,
-                            provenance=ProvenanceKind.POLICY_DERIVED,
+                            provenance=edge_prov,
+                            confidence=edge_conf,
                             evidence_ref=f"iam:policy:{ident_arn}:s3_read",
+                            properties={"certainty_state": certainty},
                         )
                     )
             if is_admin or any(a.startswith("secretsmanager:GetSecretValue") or a == "secretsmanager:*" for a in allows):

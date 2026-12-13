@@ -174,6 +174,14 @@ class MitreMappingContract(BaseModel):
 class AttackPathExplanation(BaseModel):
     attack_path_id: str
     summary: str
+    why_it_matters: str = ""
+    entry_point: str = ""
+    destination: str = ""
+    contributing_relationships: list[str] = Field(default_factory=list)
+    supporting_evidence: list[str] = Field(default_factory=list)
+    unverified_assumptions: list[str] = Field(default_factory=list)
+    recommended_investigation: list[str] = Field(default_factory=list)
+    risk_reduction_opportunities: list[str] = Field(default_factory=list)
     chokepoint_recommendation: str
     remediation_steps: list[str] = Field(min_length=1)
     evidence_references: list[str] = Field(min_length=1)

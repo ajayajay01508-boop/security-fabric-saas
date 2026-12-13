@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import LandingPage from "./LandingPage";
 import { Layout } from "./components/Layout/Layout";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ToastProvider } from "./components/Toast";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AttackGraphPage } from "./pages/AttackGraphPage";
@@ -62,11 +63,11 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
     <ErrorBoundary>
-      <AuthProvider>
-        <BrowserRouter>
+      <ToastProvider>
+        <AuthProvider>
           <AppRoutes />
-        </BrowserRouter>
-      </AuthProvider>
+        </AuthProvider>
+      </ToastProvider>
     </ErrorBoundary>
     </QueryClientProvider>
   );

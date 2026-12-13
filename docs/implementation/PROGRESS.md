@@ -57,3 +57,11 @@
   - Extended read-only AWS discovery (`app/connectors/aws/discovery.py`) for STS, IAM + deterministic policy evaluator, EC2/VPC/SG/ELBv2, S3/RDS/KMS/Secrets metadata, and Access Analyzer `ListFindingsV2` (without auto-creating paid analyzers).
   - Provider-neutral graph normalization (`IdentityGraphBuilder`, `NetworkGraphBuilder`, `PermissionRelationshipBuilder`), edge-expiry snapshot reconciliation, NetworkX `AttackPathEngine`, deterministic `AttackPathScoringService` (`path-risk-v1.0.0`), official STIX 2.1 `stix2` MITRE mapping, and grounded `GeminiPathExplainer`.
   - FastAPI `/api/v1/attack-graph/*` & `/api/v1/attack-paths/*` routes and interactive `@xyflow/react` + TanStack Query Attack Graph Explorer (`AttackGraphPage.tsx`).
+
+## Phase 4.5 — Real-World Attack Graph Validation & Production Hardening (`feat/cloud-zeus-4-runtime-validation`)
+- **Status**: Completed local/PostgreSQL/Stubber/Playwright validation; live AWS & Gemini tests credential-gated (`AWS_ACCESS_KEY_ID` / `GEMINI_API_KEY` unset in sandbox).
+- **Hardening & Validation**:
+  - Upgraded `evaluate_iam_statements` with 5-state certainty classification, inline/resource/session/SCP/condition handling, and `AwsIamPolicySimulator`.
+  - Added bounded `max_paths_total`, `stale_evidence_penalty`, deleted-resource tracking (`status="deleted"`), ungrounded Gemini hypothesis rejection (`rejected_ungrounded`), and Attack Graph Prometheus metrics.
+  - Benchmarked 150 / 1,000 / 10,000 node graphs (`11.30 ms` / `10.33 ms` / `50.62 ms`, peak `3.84 MB`).
+  - Fixed duplicate `<BrowserRouter>` and missing `<ToastProvider>` in `App.tsx`, verified via Playwright Chromium E2E (`attack-graph.spec.ts`).

@@ -170,6 +170,11 @@ class GraphRepository:
                 db.add(row)
                 node_by_ext[nc.external_id] = row
 
+        seen_ext = {nc.external_id for nc in nodes}
+        for ext_id, nrow in node_by_ext.items():
+            if ext_id not in seen_ext and nrow.status == "active":
+                nrow.status = "deleted"
+
         await db.flush()
 
         existing_edges = (

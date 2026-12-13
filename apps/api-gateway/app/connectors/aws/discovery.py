@@ -3,7 +3,8 @@
 Strictly read-only:
 - Never reads S3 object contents (GetObject) or Secrets Manager secret values (GetSecretValue).
 - Never auto-creates paid IAM Access Analyzer analyzers.
-- Evaluates IAM policies with explicit Deny precedence and permissions-boundary awareness.
+- Evaluates IAM policies with explicit Deny, implicit Deny, conditions, permissions boundaries,
+  session policies, resource-based policies, and organization SCP awareness.
 """
 import fnmatch
 import json
@@ -38,18 +39,52 @@ def _action_matches(pattern: str, action: str) -> bool:
     return fnmatch.fnmatch(action.lower(), pattern.lower())
 
 
+def _extract_allow_actions(doc: dict[str, Any]) -> set[str]:
+    allows: set[str] = set()
+    for stmt in _as_list(doc.get("Statement")):
+        if isinstance(stmt, dict) and str(stmt.get("Effect", "")).capitalize() == "Allow":
+            allows.update(str(a) for a in _as_list(stmt.get("Action")))
+    return allows
+
+
+def _intersect_actions(base_allows: set[str], cap_allows: set[str]) -> set[str]:
+    return {
+        act
+        for act in base_allows
+        if any(_action_matches(cap, act) or _action_matches(act, cap) for cap in cap_allows)
+    }
+
+
 def evaluate_iam_statements(
     policy_docs: list[dict[str, Any]],
     boundary_doc: dict[str, Any] | None = None,
+    inline_docs: list[dict[str, Any]] | None = None,
+    resource_policy_docs: list[dict[str, Any]] | None = None,
+    session_policy_doc: dict[str, Any] | None = None,
+    scp_doc: dict[str, Any] | None = None,
+    observed_actions: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Deterministic IAM policy evaluator supporting Allow, explicit Deny, NotAction, and boundary."""
+    """Deterministic IAM policy evaluator with 5-state certainty classification.
+
+    Certainty states:
+      1. policy_statement_exists
+      2. potentially_grants_access
+      3. effective_permission_established
+      4. access_observed
+      5. access_uncertain
+    """
+    all_identity_docs = list(policy_docs) + list(inline_docs or [])
+    all_docs = all_identity_docs + list(resource_policy_docs or [])
+
     allowed_actions: set[str] = set()
     denied_actions: set[str] = set()
+    conditional_actions: set[str] = set()
     allowed_resources: dict[str, set[str]] = {}
     denied_resources: dict[str, set[str]] = {}
     has_wildcard_admin = False
+    has_conditions = False
 
-    for doc in policy_docs:
+    for doc in all_docs:
         for stmt in _as_list(doc.get("Statement")):
             if not isinstance(stmt, dict):
                 continue
@@ -57,6 +92,7 @@ def evaluate_iam_statements(
             actions = [str(a) for a in _as_list(stmt.get("Action"))]
             not_actions = [str(a) for a in _as_list(stmt.get("NotAction"))]
             resources = [str(r) for r in _as_list(stmt.get("Resource"))] or ["*"]
+            stmt_cond = stmt.get("Condition")
 
             if not_actions and effect == "Allow":
                 actions = ["*"]
@@ -66,13 +102,16 @@ def evaluate_iam_statements(
                     denied_actions.add(act)
                     denied_resources.setdefault(act, set()).update(resources)
             elif effect == "Allow":
+                if stmt_cond:
+                    has_conditions = True
+                    conditional_actions.update(actions)
                 for act in actions:
                     allowed_actions.add(act)
                     allowed_resources.setdefault(act, set()).update(resources)
-                    if act in {"*", "*:*"} and "*" in resources:
+                    if act in {"*", "*:*"} and "*" in resources and not stmt_cond:
                         has_wildcard_admin = True
 
-    # Explicit Deny overrides Allow for exact or wildcard-covered actions
+    # 1. Explicit Deny overrides Allow; implicit Deny applies when no Allow matches
     effective_allows: set[str] = set()
     for act in allowed_actions:
         if any(_action_matches(d, act) for d in denied_actions):
@@ -82,31 +121,119 @@ def evaluate_iam_statements(
     if any(_action_matches(d, "*") for d in denied_actions):
         has_wildcard_admin = False
 
-    # Apply permissions boundary if present
+    # 2. Permissions boundary intersection
     bounded_by_policy = False
     if boundary_doc:
         bounded_by_policy = True
-        boundary_allows: set[str] = set()
-        for stmt in _as_list(boundary_doc.get("Statement")):
-            if isinstance(stmt, dict) and str(stmt.get("Effect", "")).capitalize() == "Allow":
-                boundary_allows.update(str(a) for a in _as_list(stmt.get("Action")))
-        if boundary_allows:
-            filtered: set[str] = set()
-            for act in effective_allows:
-                if any(_action_matches(b, act) or _action_matches(act, b) for b in boundary_allows):
-                    filtered.add(act)
-            effective_allows = filtered
-            if "*" not in boundary_allows and "*:*" not in boundary_allows:
+        b_allows = _extract_allow_actions(boundary_doc)
+        if b_allows:
+            effective_allows = _intersect_actions(effective_allows, b_allows)
+            if "*" not in b_allows and "*:*" not in b_allows:
                 has_wildcard_admin = False
+        else:
+            effective_allows = set()
+            has_wildcard_admin = False
+
+    # 3. Session policy intersection
+    if session_policy_doc:
+        s_allows = _extract_allow_actions(session_policy_doc)
+        effective_allows = _intersect_actions(effective_allows, s_allows) if s_allows else set()
+        if "*" not in s_allows and "*:*" not in s_allows:
+            has_wildcard_admin = False
+
+    # 4. Organization SCP intersection (and explicit Deny in SCP)
+    scp_evaluated = scp_doc is not None
+    if scp_doc:
+        for stmt in _as_list(scp_doc.get("Statement")):
+            if isinstance(stmt, dict) and str(stmt.get("Effect", "")).capitalize() == "Deny":
+                for act in [str(a) for a in _as_list(stmt.get("Action"))]:
+                    denied_actions.add(act)
+        effective_allows = {
+            act for act in effective_allows if not any(_action_matches(d, act) for d in denied_actions)
+        }
+        scp_allows = _extract_allow_actions(scp_doc)
+        if scp_allows:
+            effective_allows = _intersect_actions(effective_allows, scp_allows)
+            if "*" not in scp_allows and "*:*" not in scp_allows:
+                has_wildcard_admin = False
+
+    # 5. Classify certainty state per effective action
+    obs = observed_actions or set()
+    action_certainty: dict[str, str] = {}
+    for act in sorted(effective_allows):
+        if any(_action_matches(act, o) or _action_matches(o, act) for o in obs):
+            action_certainty[act] = "access_observed"
+        elif act in conditional_actions or has_conditions:
+            action_certainty[act] = "access_uncertain"
+        elif not scp_evaluated:
+            action_certainty[act] = "potentially_grants_access"
+        else:
+            action_certainty[act] = "effective_permission_established"
+
+    if not effective_allows and allowed_actions:
+        overall_certainty = "implicit_or_explicit_deny"
+    elif not effective_allows:
+        overall_certainty = "implicit_deny"
+    elif any(v == "access_observed" for v in action_certainty.values()):
+        overall_certainty = "access_observed"
+    elif any(v == "access_uncertain" for v in action_certainty.values()):
+        overall_certainty = "access_uncertain"
+    elif scp_evaluated:
+        overall_certainty = "effective_permission_established"
+    else:
+        overall_certainty = "potentially_grants_access"
 
     return {
         "effective_allows": sorted(effective_allows),
         "explicit_denies": sorted(denied_actions),
+        "implicit_deny_default": True,
         "allowed_resources": {k: sorted(v) for k, v in allowed_resources.items()},
         "denied_resources": {k: sorted(v) for k, v in denied_resources.items()},
         "has_wildcard_admin": has_wildcard_admin,
         "bounded_by_policy": bounded_by_policy,
+        "has_conditions": has_conditions,
+        "scp_evaluated": scp_evaluated,
+        "certainty_state": overall_certainty,
+        "action_certainty": action_certainty,
     }
+
+
+class AwsIamPolicySimulator:
+    """Compares local IAM evaluation against AWS iam:SimulatePrincipalPolicy (read-only).
+
+    Limitations:
+      - AWS SimulatePrincipalPolicy does not automatically evaluate all resource-based
+        policies, dynamic STS session context keys, or Organization SCPs unless passed explicitly.
+    """
+
+    def __init__(self, session_factory: AwsSessionFactory):
+        self.session_factory = session_factory
+
+    def simulate(
+        self,
+        *,
+        principal_arn: str,
+        action_names: list[str],
+        region: str = "ap-south-1",
+    ) -> dict[str, Any]:
+        iam = self.session_factory.get_client("iam", region)
+        resp = iam.simulate_principal_policy(
+            PolicySourceArn=principal_arn,
+            ActionNames=action_names,
+        )
+        results = {}
+        for item in resp.get("EvaluationResults", []):
+            act = item.get("EvalActionName", "")
+            dec = item.get("EvalDecision", "implicitDeny")
+            results[act] = dec
+        return {
+            "principal_arn": principal_arn,
+            "decisions": results,
+            "simulator_limitations": [
+                "Resource-based policies and dynamic STS condition keys require explicit context",
+                "Organization SCPs are not automatically evaluated unless Organization context is attached",
+            ],
+        }
 
 
 @dataclass
@@ -195,7 +322,7 @@ class AwsAttackGraphDiscovery:
 
             def _fetch_policy_doc(policy_arn: str) -> dict[str, Any] | None:
                 if policy_arn in policy_docs:
-                    return policy_docs[policy_arn]
+                    return policy_docs[policy_arn]["document"]
                 try:
                     pol = iam.get_policy(PolicyArn=policy_arn).get("Policy", {})
                     ver_id = pol.get("DefaultVersionId", "v1")
@@ -212,33 +339,60 @@ class AwsAttackGraphDiscovery:
                 except (ClientError, BotoCoreError):
                     return None
 
+            def _fetch_inline(kind: str, name: str) -> list[dict[str, Any]]:
+                docs: list[dict[str, Any]] = []
+                try:
+                    if kind == "user" and hasattr(iam, "list_user_policies"):
+                        for pname in iam.list_user_policies(UserName=name).get("PolicyNames", []):
+                            pdoc = iam.get_user_policy(UserName=name, PolicyName=pname).get("PolicyDocument")
+                            docs.append(_parse_policy_doc(pdoc))
+                    elif kind == "role" and hasattr(iam, "list_role_policies"):
+                        for pname in iam.list_role_policies(RoleName=name).get("PolicyNames", []):
+                            pdoc = iam.get_role_policy(RoleName=name, PolicyName=pname).get("PolicyDocument")
+                            docs.append(_parse_policy_doc(pdoc))
+                    elif kind == "group" and hasattr(iam, "list_group_policies"):
+                        for pname in iam.list_group_policies(GroupName=name).get("PolicyNames", []):
+                            pdoc = iam.get_group_policy(GroupName=name, PolicyName=pname).get("PolicyDocument")
+                            docs.append(_parse_policy_doc(pdoc))
+                except (ClientError, BotoCoreError):
+                    pass
+                return docs
+
             for user in users:
                 uname = user.get("UserName", "")
                 attached = iam.list_attached_user_policies(UserName=uname).get("AttachedPolicies", [])
                 user_groups = iam.list_groups_for_user(UserName=uname).get("Groups", [])
                 docs = [d for p in attached if (d := _fetch_policy_doc(p["PolicyArn"]))]
+                inline_docs = _fetch_inline("user", uname)
                 user["attached_policies"] = attached
+                user["inline_policies_count"] = len(inline_docs)
                 user["groups"] = [g.get("GroupName") for g in user_groups]
-                user["evaluated_permissions"] = evaluate_iam_statements(docs)
+                user["evaluated_permissions"] = evaluate_iam_statements(docs, inline_docs=inline_docs)
                 payload.iam_users.append(user)
 
             for role in roles:
                 rname = role.get("RoleName", "")
                 attached = iam.list_attached_role_policies(RoleName=rname).get("AttachedPolicies", [])
                 docs = [d for p in attached if (d := _fetch_policy_doc(p["PolicyArn"]))]
+                inline_docs = _fetch_inline("role", rname)
                 boundary_arn = (role.get("PermissionsBoundary") or {}).get("PermissionsBoundaryArn")
                 boundary_doc = _fetch_policy_doc(boundary_arn) if boundary_arn else None
                 role["trust_policy"] = _parse_policy_doc(role.get("AssumeRolePolicyDocument"))
                 role["attached_policies"] = attached
-                role["evaluated_permissions"] = evaluate_iam_statements(docs, boundary_doc=boundary_doc)
+                role["inline_policies_count"] = len(inline_docs)
+                role["evaluated_permissions"] = evaluate_iam_statements(
+                    docs, boundary_doc=boundary_doc, inline_docs=inline_docs
+                )
                 payload.iam_roles.append(role)
 
             for grp in groups:
                 gname = grp.get("GroupName", "")
                 attached = iam.list_attached_group_policies(GroupName=gname).get("AttachedPolicies", [])
                 docs = [d for p in attached if (d := _fetch_policy_doc(p["PolicyArn"]))]
+                inline_docs = _fetch_inline("group", gname)
                 grp["attached_policies"] = attached
-                grp["evaluated_permissions"] = evaluate_iam_statements(docs)
+                grp["inline_policies_count"] = len(inline_docs)
+                grp["evaluated_permissions"] = evaluate_iam_statements(docs, inline_docs=inline_docs)
                 payload.iam_groups.append(grp)
 
             payload.iam_policies = policy_docs
@@ -285,7 +439,7 @@ class AwsAttackGraphDiscovery:
             payload.errors.append(f"elbv2({region}): {exc}")
 
     def _collect_storage_sensitive(self, payload: DiscoverySnapshotPayload, region: str) -> None:
-        # S3 metadata only — never GetObject
+        # S3 metadata & bucket policy only — never GetObject
         payload.services_checked.append("s3")
         try:
             s3 = self.session_factory.get_client("s3", region)
@@ -294,6 +448,7 @@ class AwsAttackGraphDiscovery:
                 name = b.get("Name", "")
                 is_public = False
                 encrypted = False
+                bucket_policy: dict[str, Any] = {}
                 try:
                     pab = s3.get_public_access_block(Bucket=name).get(
                         "PublicAccessBlockConfiguration", {}
@@ -307,14 +462,25 @@ class AwsAttackGraphDiscovery:
                         ]
                     )
                 except (ClientError, BotoCoreError):
-                    is_public = True  # Unknown public access block treated conservatively
+                    is_public = True
                 try:
                     s3.get_bucket_encryption(Bucket=name)
                     encrypted = True
                 except (ClientError, BotoCoreError):
                     encrypted = False
+                if hasattr(s3, "get_bucket_policy"):
+                    try:
+                        pol_raw = s3.get_bucket_policy(Bucket=name).get("Policy")
+                        bucket_policy = _parse_policy_doc(pol_raw)
+                    except (ClientError, BotoCoreError):
+                        bucket_policy = {}
                 payload.s3_buckets.append(
-                    {"Name": name, "IsPublic": is_public, "Encrypted": encrypted}
+                    {
+                        "Name": name,
+                        "IsPublic": is_public,
+                        "Encrypted": encrypted,
+                        "BucketPolicy": bucket_policy,
+                    }
                 )
             payload.permissions_status["s3"] = True
         except ClientError as exc:
