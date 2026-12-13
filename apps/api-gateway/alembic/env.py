@@ -14,11 +14,11 @@ import asyncio
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Import all models so Alembic detects them
 from app.database import Base
-from app.models import user, alert, subscription  # noqa: F401
+from app.models import user, alert, subscription, tenant, audit, cloud  # noqa: F401
 
 target_metadata = Base.metadata
 

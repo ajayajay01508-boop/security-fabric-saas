@@ -1,4 +1,4 @@
-"""Security analytics derived from the persisted alert stream."""
+"""Security analytics derived from the tenant-scoped persisted alert stream."""
 
 from collections import Counter
 
@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import get_current_active_user
+from app.core.security import get_current_active_user, require_tenant_id
 from app.database import get_db
 from app.models.alert import Alert
 from app.models.user import User
@@ -25,10 +25,11 @@ class ThreatDistribution(BaseModel):
 @router.get("/threat-distribution", response_model=ThreatDistribution)
 async def threat_distribution(
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_active_user),
 ):
-    """Return dashboard-ready alert distributions without exposing raw payloads."""
-    result = await db.execute(select(Alert))
+    """Return dashboard-ready tenant-scoped alert distributions without exposing raw payloads."""
+    tenant_id = require_tenant_id(current_user)
+    result = await db.execute(select(Alert).where(Alert.tenant_id == tenant_id))
     alerts = result.scalars().all()
     classifications = Counter(alert.classification for alert in alerts)
     return ThreatDistribution(

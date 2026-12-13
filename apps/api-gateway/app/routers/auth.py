@@ -96,8 +96,9 @@ async def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    access_token = create_access_token({"sub": str(user.id)})
-    refresh_token = create_refresh_token({"sub": str(user.id)})
+    claims = {"sub": str(user.id), "tenant_id": user.tenant_id}
+    access_token = create_access_token(claims)
+    refresh_token = create_refresh_token(claims)
     return Token(access_token=access_token, refresh_token=refresh_token)
 
 

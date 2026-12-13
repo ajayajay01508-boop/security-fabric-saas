@@ -5,6 +5,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { AlertsPage } from "./pages/AlertsPage";
 import { BillingPage } from "./pages/BillingPage";
+import { CloudPage } from "./pages/CloudPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -41,6 +42,7 @@ function AppRoutes() {
       >
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
+        <Route path="/cloud" element={<CloudPage />} />
         <Route path="/telemetry" element={<TelemetryPage />} />
         <Route path="/billing" element={<BillingPage />} />
       </Route>

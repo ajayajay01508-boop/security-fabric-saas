@@ -6,7 +6,7 @@ import uuid
 import time
 
 from app.services.kafka_service import kafka_producer
-from app.core.security import get_current_active_user
+from app.core.security import get_current_active_user, require_tenant_id
 from app.models.user import User
 
 router = APIRouter()
@@ -37,10 +37,12 @@ async def ingest_event(
     event: TelemetryEvent,
     current_user: User = Depends(get_current_active_user),
 ):
+    tenant_id = require_tenant_id(current_user)
     payload = {
         "event_id": str(uuid.uuid4()),
         "timestamp": time.time(),
-        "tenant_id": current_user.id,
+        "tenant_id": tenant_id,
+        "actor_user_id": current_user.id,
         **event.model_dump(),
     }
     try:
@@ -59,12 +61,14 @@ async def ingest_batch(
     if len(batch.events) > 1000:
         raise HTTPException(status_code=400, detail="Batch size exceeds limit of 1000")
 
+    tenant_id = require_tenant_id(current_user)
     event_ids = []
     for event in batch.events:
         payload = {
             "event_id": str(uuid.uuid4()),
             "timestamp": time.time(),
-            "tenant_id": current_user.id,
+            "tenant_id": tenant_id,
+            "actor_user_id": current_user.id,
             **event.model_dump(),
         }
         try:

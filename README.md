@@ -1,31 +1,33 @@
-# Cloud Zeus — Autonomous Multi-Cloud AI & ML Security Control Plane
+# Cloud Zeus 2.0 — AI-Native Multi-Cloud Security Intelligence Platform
 
-**Live Control Plane UI:** https://ajayajay01508-boop.github.io/security-fabric-saas/
-**Live FastAPI Backend (Render):** https://cloud-zeus-controlplane.onrender.com
-**Interactive Swagger API Docs:** https://cloud-zeus-controlplane.onrender.com/docs
+**Canonical Backend:** `apps/api-gateway` (FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL + Kafka + Redis)  
+**Canonical Frontend:** `apps/dashboard-ui` (React 18 + TypeScript + Vite + Tailwind CSS)  
+**Canonical AI Engine:** `services/ai-detection-engine`
 
-## Architecture
+## Implemented Capabilities (Phase 0 – Phase 2)
 
-```mermaid
-flowchart LR
-  UI["Cloud Zeus UI (GitHub Pages / HTML5 Canvas)"] --> AI["Dual Engine: Google Gemini + Hugging Face BERT"]
-  UI --> CP["FastAPI Control Plane (backend/autoplane_server.py)"]
-  CP --> AWS["AWS (EC2, S3, GuardDuty, boto3)"]
-  CP --> AZ["Microsoft Azure (AKS, Entra ID, Defender)"]
-  CP --> GCP["Google Cloud (GKE, Cloud Armor, SCC)"]
-  CP --> POL["Policy-as-Code (CIS / SOC2 / NIST)"]
-```
+- **Multi-Tenant Security & Audit (`Phase 1.5`):** Tenant-scoped JWT claims, fail-closed `require_tenant_id` enforcement across REST & WebSocket endpoints, immutable `audit_events`, and Alembic migrations (`001_initial`, `002_tenants_audit_and_cloud`).
+- **Read-Only AWS Connector (`Phase 2`):** STS `AssumeRole` / `GetCallerIdentity` validation and read-only collection from **AWS Security Hub**, **Amazon GuardDuty**, **AWS CloudTrail** (bounded `LookupEvents`), and **AWS Config**.
+- **OCSF 1.9.0 Normalization & Idempotency (`Phase 2`):** Normalizes AWS findings into OCSF `1.9.0` (`2002`, `2003`, `3002`, `6003`), deduplicates via deterministic `(tenant_id, event_fingerprint)`, and publishes to Kafka (`cloud.raw.v1`, `cloud.normalized.v1`, `findings.detected.v1`, `cloud.sync.status.v1`, `cloud.dlq.v1`).
+- **Command Center UI:** `/dashboard`, `/alerts`, `/cloud` (AWS connections, sync history, OCSF 1.9.0 findings explorer), `/telemetry`, and `/billing`.
+- **Azure & GCP:** Architecture scaffolding and baseline posture descriptors exist; live Azure/GCP SDK connectors are planned for a future phase.
 
-## Benchmark Results (`ml/benchmark_100k.py`)
+## Architecture & Runbooks
+- [Target Architecture](docs/architecture/CLOUD_ZEUS_2_ARCHITECTURE.md)
+- [OCSF 1.9.0 Event Mapping](docs/architecture/OCSF_EVENT_MAPPING.md)
+- [AWS Read-Only IAM Policy](docs/security/AWS_READ_ONLY_IAM_POLICY.md)
+- [AWS Connector Setup](docs/runbooks/AWS_CONNECTOR_SETUP.md) & [Troubleshooting](docs/runbooks/AWS_CONNECTOR_TROUBLESHOOTING.md)
 
-| Evaluation Mode | Dataset | Samples | Holdout Accuracy | Latency |
-| :--- | :--- | :---: | :---: | :---: |
-| Synthetic 100k | 80k Train / 20k Holdout | 100,000 | **86.50%** | < 0.1 ms |
-| Real-World Corpus | Malicious/Benign URLs, Logs & Macros (or `--dataset-csv`) | 12+ (extensible) | **100.00%** | < 0.1 ms |
+## Local Development
 
-## Quickstart
 ```bash
-py -m pip install -r requirements.txt
-py -m uvicorn backend.autoplane_server:app --host 0.0.0.0 --port 8080
+# Backend API Gateway
+cd apps/api-gateway
+uvicorn app.main:app --reload --port 8000
+
+# Frontend Dashboard UI
+cd apps/dashboard-ui
+npm ci && npm run dev
 ```
-Or deploy `render.yaml` on Render for a free HTTPS control-plane endpoint.
+
+*Note: Legacy `ml/benchmark_100k.py` figures (86.50% synthetic / 100% on a 12+ example corpus) reflect offline prototype scripts, not verified production detection accuracy.*

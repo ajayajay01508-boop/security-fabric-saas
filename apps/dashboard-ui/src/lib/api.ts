@@ -62,3 +62,84 @@ export const telemetryApi = {
   ingest: (event: object) => api.post('/telemetry/ingest', event),
   ingestBatch: (events: object[]) => api.post('/telemetry/ingest/batch', { events }),
 }
+
+// ─── Cloud Zeus Multi-Cloud & OCSF Findings ──────────────────────
+export interface CloudConnection {
+  id: string
+  tenant_id: string
+  provider: string
+  name: string
+  account_id?: string | null
+  role_arn?: string | null
+  regions: string[]
+  status: string
+  caller_arn?: string | null
+  permissions_status?: Record<string, boolean> | null
+  last_validated_at?: string | null
+  last_synced_at?: string | null
+  last_error?: string | null
+  created_at?: string | null
+}
+
+export interface CloudSyncRun {
+  id: string
+  cloud_connection_id: string
+  status: string
+  services_checked: string[]
+  findings_ingested: number
+  findings_deduplicated: number
+  error_summary?: string | null
+  started_at?: string | null
+  completed_at?: string | null
+}
+
+export interface CloudFinding {
+  id: string
+  tenant_id: string
+  cloud_connection_id: string
+  provider: string
+  provider_finding_id: string
+  provider_service: string
+  account_id: string
+  region: string
+  resource_id: string
+  finding_type: string
+  severity: string
+  title: string
+  description?: string | null
+  first_seen_at?: string | null
+  last_seen_at?: string | null
+  event_fingerprint: string
+  source_event_reference: string
+  normalized_event: Record<string, unknown>
+  normalization_version: string
+  mapping_status: string
+  evidence_reference?: Record<string, unknown> | null
+  investigation_status: string
+  created_at?: string | null
+}
+
+export const cloudApi = {
+  posture: () => api.get('/api/v1/cloud/posture'),
+  listAwsConnections: () => api.get<CloudConnection[]>('/api/v1/cloud/aws/connections'),
+  createAwsConnection: (data: {
+    name: string
+    role_arn?: string
+    external_id?: string
+    regions: string[]
+  }) => api.post<CloudConnection>('/api/v1/cloud/aws/connections', data),
+  validateAwsConnection: (connectionId: string) =>
+    api.post<CloudConnection>(`/api/v1/cloud/aws/connections/${connectionId}/validate`),
+  syncAwsConnection: (connectionId: string) =>
+    api.post<CloudSyncRun>(`/api/v1/cloud/aws/connections/${connectionId}/sync`),
+  listSyncRuns: (connectionId: string) =>
+    api.get<CloudSyncRun[]>(`/api/v1/cloud/aws/connections/${connectionId}/sync-runs`),
+  listFindings: (params?: {
+    severity?: string
+    provider_service?: string
+    region?: string
+    limit?: number
+  }) => api.get<CloudFinding[]>('/api/v1/cloud/findings', { params }),
+  getFinding: (findingId: string) =>
+    api.get<CloudFinding>(`/api/v1/cloud/findings/${findingId}`),
+}

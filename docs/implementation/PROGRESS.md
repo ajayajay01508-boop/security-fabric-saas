@@ -6,14 +6,28 @@
 - [x] Documented audit findings in `docs/architecture/REPOSITORY_AUDIT.md`.
 - [x] Documented target architecture in `docs/architecture/CLOUD_ZEUS_2_ARCHITECTURE.md`.
 
-## Phase 1: Platform Foundation — COMPLETE (Initial Slice)
+## Phase 1: Platform Foundation — COMPLETE
 - [x] Added `Tenant` and `AuditEvent` models + `tenant_id` foreign keys on `User` and `Alert` in `apps/api-gateway`.
 - [x] Updated `/auth/register` to auto-provision a `Tenant` and link `User.tenant_id`.
 - [x] Added `/api/v1/tenants/me`, `/api/v1/audit` (tenant-isolated), and `/api/v1/cloud` (migrating `backend/autoplane_server.py` posture & AWS read-only probe behind fail-closed auth and honest mode reporting).
 - [x] Added and passed TDD tests in `apps/api-gateway/tests/test_phase1_foundation.py`.
 - [x] Wired `apps/dashboard-ui/src/App.tsx` to `LandingPage`, `LoginPage`, `RegisterPage`, `DashboardPage`, `AlertsPage`, `TelemetryPage`, `BillingPage`, and `NotFoundPage` with `AuthProvider` and `ProtectedRoute`.
 
-## Next Milestone: Phase 1 Hardening & Phase 2 (Real AWS Connector)
-1. Enforce `tenant_id` filtering on `alerts.py` and `incidents.py` queries and add Alembic migrations for `tenants` and `audit_events`.
-2. Add Playwright E2E test coverage for `/login`, `/dashboard`, `/alerts`, and `/telemetry`.
-3. Implement Phase 2 real AWS connector (`boto3` Security Hub, GuardDuty, CloudTrail, AWS Config) + OCSF normalization + Kafka ingestion.
+## Phase 1.5: Tenant Security Hardening & Alembic Migrations — COMPLETE
+- [x] Added fail-closed `require_tenant_id(current_user)` helper in `apps/api-gateway/app/core/security.py` and included `tenant_id` in JWT claims (`apps/api-gateway/app/routers/auth.py`).
+- [x] Enforced strict `tenant_id` scoping across `alerts.py`, `incidents.py`, `analytics.py`, `telemetry.py`, `cloud.py`, and `websocket.py` (returning `404` for cross-tenant resources and filtering WebSocket threat events per tenant).
+- [x] Created dialect-safe Alembic migrations `001_initial.py` and `002_tenants_audit_and_cloud.py` (with `legacy-default` tenant backfill and full `downgrade()`), verified in `tests/test_migrations.py`.
+- [x] Verified cross-tenant isolation and WebSocket filtering in `tests/test_tenant_isolation.py` and `tests/test_websocket.py`.
+
+## Phase 2: Real AWS Connector & OCSF 1.9.0 Event Intelligence — COMPLETE
+- [x] Added `CloudConnection`, `CloudFinding` (unique `(tenant_id, event_fingerprint)`), and `CloudSyncRun` models in `apps/api-gateway/app/models/cloud.py`.
+- [x] Implemented read-only AWS connectors (`apps/api-gateway/app/connectors/aws/`): STS `AssumeRole` / `GetCallerIdentity`, Security Hub (`GetFindingsV2`/`GetFindings`), GuardDuty (`ListDetectors`/`ListFindings`/`GetFindings`), bounded CloudTrail (`LookupEvents`), and AWS Config (`DescribeConfigRules`/`DescribeComplianceByConfigRule`/`GetComplianceDetailsByConfigRule`).
+- [x] Implemented OCSF `1.9.0` normalization (`apps/api-gateway/app/normalization/ocsf.py`) and Kafka topic emission (`cloud.raw.v1`, `cloud.normalized.v1`, `findings.detected.v1`, `cloud.sync.status.v1`, `cloud.dlq.v1`) with idempotent persistence.
+- [x] Extended `/api/v1/cloud/*` APIs and built `apps/dashboard-ui/src/pages/CloudPage.tsx` wired at `/cloud`.
+- [x] Verified with `botocore.stub.Stubber` tests in `tests/test_aws_connector_and_ocsf.py`.
+- [x] Added documentation: `docs/security/AWS_READ_ONLY_IAM_POLICY.md`, `docs/runbooks/AWS_CONNECTOR_SETUP.md`, `docs/runbooks/AWS_CONNECTOR_TROUBLESHOOTING.md`, `docs/architecture/OCSF_EVENT_MAPPING.md`.
+
+## Next Milestone: Phase 3 (Zeus Intelligence Core: Gemini + BERT + Behavioral ML)
+1. Integrate `google-genai` (Gemini) investigation reasoning and Hugging Face BERT threat classification in `services/ai-detection-engine`.
+2. Add evidence-grounded risk scoring and pgvector retrieval scoped by `tenant_id`.
+3. Wire Zeus AI Analyst UI panel to OCSF findings and incidents.

@@ -50,3 +50,9 @@
    - Reported `86.50%` (100k synthetic samples) and `100%` (12-sample corpus) must be labeled as synthetic/small-corpus baselines, not production detection accuracy.
 6. **Development Secrets (`docker-compose.yaml`, `apps/api-gateway/app/core/config.py`)**:
    - `docker-compose.yaml` contains `fabric_secret` for local Postgres; `config.py` defaults `JWT_SECRET_KEY` to `"change-this-secret-key"` (mitigated in production by `startup.py` check, but must never be used outside local dev).
+
+## 5. Phase 1.5 & Phase 2 Resolution Status (2026-12-13)
+
+- **Resolved — Multi-Tenant Isolation (`apps/api-gateway`):** Enforced fail-closed `require_tenant_id()` across `alerts`, `incidents`, `analytics`, `telemetry`, `cloud`, and `websocket` (`/ws/threats`). Added Alembic migration `002_tenants_audit_and_cloud` with `legacy-default` tenant backfill (`00000000-0000-0000-0000-000000000001`).
+- **Resolved — Real Read-Only AWS Connector & OCSF 1.9.0:** Implemented `AwsCredentialProvider` (STS `AssumeRole` + `GetCallerIdentity`), read-only collectors for Security Hub, GuardDuty, CloudTrail, and AWS Config, OCSF `1.9.0` normalization, Kafka topic emission + DLQ fallback, and `/cloud` React UI.
+- **Remaining Legacy Items:** `backend/autoplane_server.py` and `services/ai-detection-engine/models/detector.pkl` (sklearn 1.4.2 mismatch) remain tracked for retirement/replacement in Phase 3.

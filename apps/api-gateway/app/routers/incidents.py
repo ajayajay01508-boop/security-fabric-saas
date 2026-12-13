@@ -1,4 +1,4 @@
-"""Incident read model built from unresolved security alerts."""
+"""Incident read model built from unresolved tenant-scoped security alerts."""
 
 from collections import defaultdict
 from datetime import datetime
@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import get_current_active_user
+from app.core.security import get_current_active_user, require_tenant_id
 from app.database import get_db
 from app.models.alert import Alert, AlertStatus, SeverityLevel
 from app.models.user import User
@@ -36,10 +36,16 @@ class IncidentCluster(BaseModel):
 async def list_incidents(
     minimum_alerts: int = Query(1, ge=1, le=1000),
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_active_user),
 ):
-    """Group active alerts by source IP to expose investigation-ready incidents."""
-    result = await db.execute(select(Alert).where(Alert.status != AlertStatus.RESOLVED))
+    """Group active tenant-scoped alerts by source IP to expose investigation-ready incidents."""
+    tenant_id = require_tenant_id(current_user)
+    result = await db.execute(
+        select(Alert).where(
+            Alert.tenant_id == tenant_id,
+            Alert.status != AlertStatus.RESOLVED,
+        )
+    )
     grouped: dict[str, list[Alert]] = defaultdict(list)
     for alert in result.scalars().all():
         grouped[alert.source_ip or "unknown"].append(alert)

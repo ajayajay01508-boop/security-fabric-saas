@@ -26,7 +26,7 @@ def upgrade() -> None:
         sa.Column('is_active', sa.Boolean(), nullable=True, default=True),
         sa.Column('is_superuser', sa.Boolean(), nullable=True, default=False),
         sa.Column('stripe_customer_id', sa.String(), nullable=True),
-        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=True),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint('id'),
     )
@@ -52,7 +52,7 @@ def upgrade() -> None:
         sa.Column('acknowledged_by', sa.Integer(), sa.ForeignKey('users.id'), nullable=True),
         sa.Column('acknowledged_at', sa.DateTime(timezone=True), nullable=True),
         sa.Column('resolved_at', sa.DateTime(timezone=True), nullable=True),
-        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=True),
         sa.PrimaryKeyConstraint('id'),
     )
     op.create_index('ix_alerts_id', 'alerts', ['id'])
@@ -70,7 +70,7 @@ def upgrade() -> None:
         sa.Column('current_period_start', sa.DateTime(timezone=True), nullable=True),
         sa.Column('current_period_end', sa.DateTime(timezone=True), nullable=True),
         sa.Column('cancel_at_period_end', sa.Boolean(), nullable=True, default=False),
-        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=True),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint('id'),
     )
@@ -81,7 +81,8 @@ def downgrade() -> None:
     op.drop_table('subscriptions')
     op.drop_table('alerts')
     op.drop_table('users')
-    op.execute("DROP TYPE IF EXISTS severitylevel")
-    op.execute("DROP TYPE IF EXISTS alertstatus")
-    op.execute("DROP TYPE IF EXISTS plantype")
-    op.execute("DROP TYPE IF EXISTS subscriptionstatus")
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute("DROP TYPE IF EXISTS severitylevel")
+        op.execute("DROP TYPE IF EXISTS alertstatus")
+        op.execute("DROP TYPE IF EXISTS plantype")
+        op.execute("DROP TYPE IF EXISTS subscriptionstatus")
