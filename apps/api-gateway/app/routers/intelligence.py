@@ -10,6 +10,7 @@ from app.core.security import get_current_active_user, require_tenant_id
 from app.database import get_db
 from app.intelligence.orchestrator import InvestigationOrchestrator
 from app.intelligence.rag import DocumentIngestionService
+from app.intelligence.rls import set_pg_tenant_context
 from app.intelligence.schemas import (
     KnowledgeSourceCreate,
     ZeusQueryRequest,
@@ -127,6 +128,7 @@ async def classify_finding_endpoint(
     orchestrator: InvestigationOrchestrator = Depends(get_orchestrator),
 ):
     tenant_id = require_tenant_id(current_user)
+    await set_pg_tenant_context(db, tenant_id)
     finding = (
         await db.execute(
             select(CloudFinding).where(
@@ -149,6 +151,7 @@ async def analyze_finding_endpoint(
     orchestrator: InvestigationOrchestrator = Depends(get_orchestrator),
 ):
     tenant_id = require_tenant_id(current_user)
+    await set_pg_tenant_context(db, tenant_id)
     finding = (
         await db.execute(
             select(CloudFinding).where(
@@ -182,6 +185,7 @@ async def get_finding_analysis_endpoint(
     current_user: User = Depends(get_current_active_user),
 ):
     tenant_id = require_tenant_id(current_user)
+    await set_pg_tenant_context(db, tenant_id)
     finding = (
         await db.execute(
             select(CloudFinding).where(
@@ -274,6 +278,7 @@ async def investigate_incident_endpoint(
     orchestrator: InvestigationOrchestrator = Depends(get_orchestrator),
 ):
     tenant_id = require_tenant_id(current_user)
+    await set_pg_tenant_context(db, tenant_id)
     query = select(CloudFinding).where(CloudFinding.tenant_id == tenant_id)
     if finding_id:
         query = query.where(CloudFinding.id == finding_id)
@@ -300,6 +305,7 @@ async def get_incident_investigation_endpoint(
     current_user: User = Depends(get_current_active_user),
 ):
     tenant_id = require_tenant_id(current_user)
+    await set_pg_tenant_context(db, tenant_id)
     inv = (
         await db.execute(
             select(Investigation)
@@ -323,6 +329,7 @@ async def zeus_query_endpoint(
     orchestrator: InvestigationOrchestrator = Depends(get_orchestrator),
 ):
     tenant_id = require_tenant_id(current_user)
+    await set_pg_tenant_context(db, tenant_id)
     return await orchestrator.answer_analyst_query(db, tenant_id=tenant_id, req=body)
 
 
@@ -388,6 +395,7 @@ async def zeus_usage_endpoint(
     orchestrator: InvestigationOrchestrator = Depends(get_orchestrator),
 ):
     tenant_id = require_tenant_id(current_user)
+    await set_pg_tenant_context(db, tenant_id)
     runs = (
         await db.execute(
             select(ModelRun)
@@ -421,6 +429,7 @@ async def list_knowledge_sources_endpoint(
     current_user: User = Depends(get_current_active_user),
 ):
     tenant_id = require_tenant_id(current_user)
+    await set_pg_tenant_context(db, tenant_id)
     rows = (
         await db.execute(
             select(SecurityDocument)
@@ -442,6 +451,7 @@ async def create_knowledge_source_endpoint(
     current_user: User = Depends(get_current_active_user),
 ):
     tenant_id = require_tenant_id(current_user)
+    await set_pg_tenant_context(db, tenant_id)
     svc = DocumentIngestionService()
     return await svc.ingest(
         db,

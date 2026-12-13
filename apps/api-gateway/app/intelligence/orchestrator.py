@@ -2,12 +2,14 @@
 import json
 from typing import Any
 from sqlalchemy import desc, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.intelligence.anomaly_detector import AnomalyDetector
 from app.intelligence.bert_classifier import BertClassifier
 from app.intelligence.correlation import EventCorrelationEngine
 from app.intelligence.gemini_provider import GeminiError, GeminiRequest, ReasoningLevel
+from app.intelligence.rls import set_pg_tenant_context
 from app.intelligence.rag import EvidenceRetriever, RAGContextBuilder
 from app.intelligence.redaction import minimize_finding_payload, sanitize_untrusted_evidence
 from app.intelligence.risk_scoring import RiskScoringEngine
@@ -66,6 +68,7 @@ class InvestigationOrchestrator:
     async def classify_finding(
         self, db: AsyncSession, finding: CloudFinding
     ) -> ClassificationResult:
+        await set_pg_tenant_context(db, finding.tenant_id)
         existing = (
             await db.execute(
                 select(ClassificationResult).where(
@@ -109,8 +112,9 @@ class InvestigationOrchestrator:
                 error_detail=res.error,
             )
         )
-        await db.commit()
+        await db.flush()
         await db.refresh(row)
+        await db.commit()
         return row
 
     async def analyze_finding(
@@ -121,9 +125,12 @@ class InvestigationOrchestrator:
         actor_user_id: int | None = None,
         force_gemini: bool = True,
         incident_id: str | None = None,
+        correlation_id: str | None = None,
     ) -> dict[str, Any]:
+        await set_pg_tenant_context(db, finding.tenant_id)
         # 1. BERT Classification
         cls_row = await self.classify_finding(db, finding)
+        await set_pg_tenant_context(db, finding.tenant_id)
 
         # 2. Behavioral Anomaly Detection
         anom_row = (
@@ -258,9 +265,10 @@ class InvestigationOrchestrator:
             f"(BERT={cls_row.label}, Anomaly={anom_row.anomaly_score:.2f}, Risk={risk.score}/100)."
         )
 
+        effective_corr_id = correlation_id or corr.correlation_id
         inv_schema, gem_resp, route_err = self.router.route_investigation(
             tenant_id=finding.tenant_id,
-            correlation_id=corr.correlation_id,
+            correlation_id=effective_corr_id,
             finding_ids=all_finding_ids,
             severity=SeverityEnum(risk.severity.value),
             mapping_status=finding.mapping_status,
@@ -279,7 +287,7 @@ class InvestigationOrchestrator:
             tenant_id=finding.tenant_id,
             finding_id=finding.id,
             incident_id=incident_id,
-            correlation_id=corr.correlation_id,
+            correlation_id=effective_corr_id,
             status=inv_schema.status.value,
             severity=risk.severity.value,  # Deterministic risk severity is authoritative
             summary=inv_schema.summary,
@@ -344,9 +352,37 @@ class InvestigationOrchestrator:
                 },
             )
         )
-        await db.commit()
-        await db.refresh(inv_row)
-        await db.refresh(risk_row)
+        try:
+            await db.flush()
+            await db.refresh(inv_row)
+            await db.refresh(risk_row)
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            await set_pg_tenant_context(db, finding.tenant_id)
+            existing_inv = (
+                await db.execute(
+                    select(Investigation).where(
+                        Investigation.tenant_id == finding.tenant_id,
+                        Investigation.correlation_id == effective_corr_id,
+                    )
+                )
+            ).scalar_one()
+            existing_risk = (
+                await db.execute(
+                    select(RiskAssessment).where(
+                        RiskAssessment.tenant_id == finding.tenant_id,
+                        RiskAssessment.investigation_id == existing_inv.id,
+                    )
+                )
+            ).scalar_one_or_none()
+            return {
+                "classification": cls_row,
+                "anomaly": anom_row,
+                "risk_assessment": existing_risk,
+                "investigation": existing_inv,
+                "related_finding_ids": corr.related_finding_ids,
+            }
 
         return {
             "finding_id": finding.id,
@@ -364,6 +400,7 @@ class InvestigationOrchestrator:
         tenant_id: str,
         req: ZeusQueryRequest,
     ) -> ZeusQueryResponse:
+        await set_pg_tenant_context(db, tenant_id)
         chunks = await self.retriever.retrieve(
             db, tenant_id=tenant_id, query_text=req.question, top_k=3
         )

@@ -100,8 +100,12 @@ class BertClassifier:
         try:
             if self.settings.use_onnx and path.suffix == ".onnx":
                 import onnxruntime as ort
+                from transformers import AutoTokenizer
 
                 self._ort_session = ort.InferenceSession(str(path))
+                parent = path.parent
+                if (parent / "vocab.txt").exists() or (parent / "tokenizer.json").exists():
+                    self._tokenizer = AutoTokenizer.from_pretrained(str(parent))
                 self._load_error = None
                 return
 
@@ -179,9 +183,19 @@ class BertClassifier:
             if self._ort_session is not None:
                 import numpy as np
 
-                ids = _hash_tokenize(text, max_length=self.settings.max_length)
-                inp = np.array([ids], dtype=np.int64)
-                mask = np.ones_like(inp, dtype=np.int64)
+                if self._tokenizer is not None:
+                    encoded_np = self._tokenizer(
+                        text,
+                        truncation=True,
+                        max_length=self.settings.max_length,
+                        return_tensors="np",
+                    )
+                    inp = encoded_np["input_ids"].astype(np.int64)
+                    mask = encoded_np["attention_mask"].astype(np.int64)
+                else:
+                    ids = _hash_tokenize(text, max_length=min(self.settings.max_length, 128))
+                    inp = np.array([ids], dtype=np.int64)
+                    mask = np.ones_like(inp, dtype=np.int64)
                 logits_np = self._ort_session.run(
                     None, {"input_ids": inp, "attention_mask": mask}
                 )[0][0]

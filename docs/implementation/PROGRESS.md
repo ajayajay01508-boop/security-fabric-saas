@@ -40,3 +40,12 @@
 - [x] Implemented tenant-isolated RAG (`DocumentIngestionService`, `DocumentChunker`, `EmbeddingProvider`, `EmbeddingRepository` with PostgreSQL RLS context, `EvidenceRetriever`, `RAGContextBuilder` with prompt-injection delimiters).
 - [x] Implemented `ZeusModelRouter`, `InvestigationOrchestrator`, `AIAnalysisWorker` (Kafka topics `findings.analysis.requested.v1`, `findings.classified.v1`, `findings.anomaly.detected.v1`, `incidents.investigation.completed.v1`, `intelligence.failed.v1`), and Alembic migration `003_zeus_intelligence_core`.
 - [x] Added `/api/v1/findings/{id}/classify|analyze|analysis`, `/api/v1/incidents/{id}/investigate|investigation`, `/api/v1/zeus/query|health|models|usage`, `/api/v1/knowledge/sources`, and React `ZeusAnalystPage` (`/zeus`).
+## Phase 3.5: Runtime Integration, Production Validation & Hardening (`feat/cloud-zeus-3-runtime-validation`)
+- **Real Infrastructure Verified:**
+  - PostgreSQL `15.20` + `pgvector 0.8.0` (`vector(384)` + HNSW `vector_cosine_ops` + Alembic `001 -> 002 -> 003` + downgrade/upgrade).
+  - Non-owner PostgreSQL role (`zeus_app_user`, `NOBYPASSRLS`) with `FORCE ROW LEVEL SECURITY` verified across all 9 tenant-scoped intelligence tables (cross-tenant denial, pooled context cleanup, tenant-scoped update/delete, ANN Recall@4 `1.0000`).
+  - Redis `7.0.15` and Apache Kafka `3.9.0` (KRaft) with `aiokafka` consumer groups, idempotent deduplication, retries, and `intelligence.dlq.v1`.
+  - Real BERT PyTorch (`prajjwal1/bert-tiny`) + ONNX Runtime (`opset 14`) parity verified (`< 1e-3` diff, ONNX p50 `0.279 ms`).
+  - Hardened `rag.py`, `orchestrator.py`, `rls.py`, `bert_classifier.py`, `worker.py`, `docker-compose.yaml`, and added `.github/workflows/integration.yml` + `tests/integration/test_phase3_5_runtime.py`.
+  - **Honest External Limits:** `GEMINI_API_KEY` and `AWS_ACCESS_KEY_ID` are unset in this sandbox; Gemini (`gemini-4-hydrogen`) and AWS ingestion remain contract/synthetic-fixture verified rather than live external API calls.
+  - Reports: `docs/validation/PHASE_3_5_RUNTIME_VALIDATION.md`, `docs/validation/PGVECTOR_TENANT_SECURITY.md`, `docs/validation/AI_INTEGRATION_RESULTS.md`.
