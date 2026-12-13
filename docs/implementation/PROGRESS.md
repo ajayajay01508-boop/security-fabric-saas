@@ -65,3 +65,9 @@
   - Added bounded `max_paths_total`, `stale_evidence_penalty`, deleted-resource tracking (`status="deleted"`), ungrounded Gemini hypothesis rejection (`rejected_ungrounded`), and Attack Graph Prometheus metrics.
   - Benchmarked 150 / 1,000 / 10,000 node graphs (`11.30 ms` / `10.33 ms` / `50.62 ms`, peak `3.84 MB`).
   - Fixed duplicate `<BrowserRouter>` and missing `<ToastProvider>` in `App.tsx`, verified via Playwright Chromium E2E (`attack-graph.spec.ts`).
+
+## Phase 4.6 — Live AWS + Gemini Integration Validation (`feat/cloud-zeus-4-live-validation`)
+- **Status**: **CREDENTIAL-BLOCKED** (AWS and Gemini credentials unavailable in sandbox; Phase 5 gate remains locked).
+- **Completed**:
+  - Added credential-gated live integration suite (`apps/api-gateway/tests/integration/test_phase4_6_live_integrations.py`).
+  - Documented exact live vs. mocked vs. unavailable status and activation requirements in `docs/validation/PHASE_4_6_LIVE_INTEGRATION.md`, `AWS_LIVE_DISCOVERY_RESULTS.md`, `GEMINI_LIVE_RESULTS.md`, and `LIVE_ATTACK_GRAPH_RESULTS.md`.
