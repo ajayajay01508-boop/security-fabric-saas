@@ -12,6 +12,8 @@
     "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "@xyflow/react": "^13.1.0",
     "axios": "^1.7.2",
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",

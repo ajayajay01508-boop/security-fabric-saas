@@ -18,7 +18,7 @@ if config.config_file_name is not None:
 
 # Import all models so Alembic detects them
 from app.database import Base
-from app.models import user, alert, subscription, tenant, audit, cloud, intelligence  # noqa: F401
+from app.models import user, alert, subscription, tenant, audit, cloud, intelligence, attack_graph  # noqa: F401
 
 target_metadata = Base.metadata
 

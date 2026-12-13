@@ -1,9 +1,11 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import LandingPage from "./LandingPage";
 import { Layout } from "./components/Layout/Layout";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { AlertsPage } from "./pages/AlertsPage";
+import { AttackGraphPage } from "./pages/AttackGraphPage";
 import { BillingPage } from "./pages/BillingPage";
 import { CloudPage } from "./pages/CloudPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -45,6 +47,7 @@ function AppRoutes() {
         <Route path="/alerts" element={<AlertsPage />} />
         <Route path="/cloud" element={<CloudPage />} />
         <Route path="/zeus" element={<ZeusAnalystPage />} />
+        <Route path="/attack-graph" element={<AttackGraphPage />} />
         <Route path="/telemetry" element={<TelemetryPage />} />
         <Route path="/billing" element={<BillingPage />} />
       </Route>
@@ -53,8 +56,11 @@ function AppRoutes() {
   );
 }
 
+const queryClient = new QueryClient();
+
 function App() {
   return (
+    <QueryClientProvider client={queryClient}>
     <ErrorBoundary>
       <AuthProvider>
         <BrowserRouter>
@@ -62,6 +68,7 @@ function App() {
         </BrowserRouter>
       </AuthProvider>
     </ErrorBoundary>
+    </QueryClientProvider>
   );
 }
 

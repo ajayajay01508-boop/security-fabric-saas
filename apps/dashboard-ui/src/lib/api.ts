@@ -259,3 +259,21 @@ export const zeusApi = {
     content: string
   }) => api.post<KnowledgeSource>('/api/v1/knowledge/sources', data),
 }
+
+// ─── Attack Graph Intelligence (Phase 4) ──────────────────────────
+export const attackGraphApi = {
+  overview: () => api.get('/api/v1/attack-graph/overview'),
+  ingest: (body: { mode: 'aws_connection' | 'synthetic_fixture'; cloud_connection_id?: string; account_id?: string; region?: string }) =>
+    api.post('/api/v1/attack-graph/ingest', body),
+  nodes: (params?: { node_type?: string; exposed_only?: boolean; privileged_only?: boolean; limit?: number }) =>
+    api.get('/api/v1/attack-graph/nodes', { params }),
+  edges: (params?: { edge_type?: string; provenance?: string; status?: string; limit?: number }) =>
+    api.get('/api/v1/attack-graph/edges', { params }),
+  identities: () => api.get('/api/v1/attack-graph/identities'),
+  criticalAssets: () => api.get('/api/v1/attack-graph/critical-assets'),
+  mitreTechniques: () => api.get('/api/v1/attack-graph/mitre/techniques'),
+  paths: (params?: { severity?: string; min_score?: number; limit?: number }) =>
+    api.get('/api/v1/attack-paths', { params }),
+  pathDetail: (pathId: string) => api.get(`/api/v1/attack-paths/${pathId}`),
+  explainPath: (pathId: string) => api.post(`/api/v1/attack-paths/${pathId}/explain`),
+}

@@ -36,7 +36,7 @@ async def setup_db():
     # case so one test cannot exhaust another test's allowance.
     _store.clear()
     async with engine.begin() as conn:
-        from app.models import user, alert, subscription, tenant, audit, cloud, intelligence  # noqa: F401
+        from app.models import user, alert, subscription, tenant, audit, cloud, intelligence, attack_graph  # noqa: F401
         await conn.run_sync(Base.metadata.create_all)
     app.dependency_overrides[get_db] = override_get_db
     yield

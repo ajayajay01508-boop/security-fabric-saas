@@ -6,6 +6,7 @@ from app.database import init_db
 from app.routers import (
     admin,
     alerts,
+    attack_graph,
     analytics,
     audit,
     auth,
@@ -75,6 +76,7 @@ app.include_router(tenants.router, prefix="/api/v1/tenants", tags=["Tenants"])
 app.include_router(audit.router,   prefix="/api/v1/audit",   tags=["Audit"])
 app.include_router(cloud.router,   prefix="/api/v1/cloud",   tags=["Cloud"])
 app.include_router(intelligence.router, prefix="/api/v1", tags=["Zeus Intelligence"])
+app.include_router(attack_graph.router, prefix="/api/v1", tags=["Zeus Attack Graph"])
 
 
 @app.get("/", include_in_schema=False)

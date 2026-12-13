@@ -1,4 +1,17 @@
 from app.models.alert import Alert, AlertStatus, SeverityLevel
+from app.models.attack_graph import (
+    AttackPath,
+    AttackPathAssessment,
+    AttackPathEdge,
+    AttackPathNode,
+    CriticalAsset,
+    GraphEdge,
+    GraphIngestionRun,
+    GraphNode,
+    GraphSnapshot,
+    MitreMapping,
+    MitreTechnique,
+)
 from app.models.audit import AuditEvent
 from app.models.cloud import CloudConnection, CloudFinding, CloudSyncRun
 from app.models.intelligence import (
@@ -21,13 +34,24 @@ __all__ = [
     "Alert",
     "AlertStatus",
     "AnomalyResult",
+    "AttackPath",
+    "AttackPathAssessment",
+    "AttackPathEdge",
+    "AttackPathNode",
     "AuditEvent",
     "ClassificationResult",
     "CloudConnection",
     "CloudFinding",
     "CloudSyncRun",
+    "CriticalAsset",
+    "GraphEdge",
+    "GraphIngestionRun",
+    "GraphNode",
+    "GraphSnapshot",
     "Investigation",
     "InvestigationEvidence",
+    "MitreMapping",
+    "MitreTechnique",
     "ModelEvaluation",
     "ModelRun",
     "PlanType",

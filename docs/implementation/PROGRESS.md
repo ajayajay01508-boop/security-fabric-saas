@@ -49,3 +49,11 @@
   - Hardened `rag.py`, `orchestrator.py`, `rls.py`, `bert_classifier.py`, `worker.py`, `docker-compose.yaml`, and added `.github/workflows/integration.yml` + `tests/integration/test_phase3_5_runtime.py`.
   - **Honest External Limits:** `GEMINI_API_KEY` and `AWS_ACCESS_KEY_ID` are unset in this sandbox; Gemini (`gemini-4-hydrogen`) and AWS ingestion remain contract/synthetic-fixture verified rather than live external API calls.
   - Reports: `docs/validation/PHASE_3_5_RUNTIME_VALIDATION.md`, `docs/validation/PGVECTOR_TENANT_SECURITY.md`, `docs/validation/AI_INTEGRATION_RESULTS.md`.
+
+## Phase 4 — Zeus Attack Graph Intelligence Engine (`feat/cloud-zeus-4-attack-graph`)
+- **Status**: Implemented & locally validated (migration `004_zeus_attack_graph`, PostgreSQL `FORCE RLS`, unit/API/integration tests, Ruff lint, and React Flow UI build passing).
+- **Capabilities Added**:
+  - 11 PostgreSQL tables (`graph_snapshots`, `graph_ingestion_runs`, `graph_nodes`, `graph_edges`, `critical_assets`, `attack_paths`, `attack_path_nodes`, `attack_path_edges`, `attack_path_assessments`, `mitre_techniques`, `mitre_mappings`) with composite tenant FKs and `FORCE ROW LEVEL SECURITY`.
+  - Extended read-only AWS discovery (`app/connectors/aws/discovery.py`) for STS, IAM + deterministic policy evaluator, EC2/VPC/SG/ELBv2, S3/RDS/KMS/Secrets metadata, and Access Analyzer `ListFindingsV2` (without auto-creating paid analyzers).
+  - Provider-neutral graph normalization (`IdentityGraphBuilder`, `NetworkGraphBuilder`, `PermissionRelationshipBuilder`), edge-expiry snapshot reconciliation, NetworkX `AttackPathEngine`, deterministic `AttackPathScoringService` (`path-risk-v1.0.0`), official STIX 2.1 `stix2` MITRE mapping, and grounded `GeminiPathExplainer`.
+  - FastAPI `/api/v1/attack-graph/*` & `/api/v1/attack-paths/*` routes and interactive `@xyflow/react` + TanStack Query Attack Graph Explorer (`AttackGraphPage.tsx`).
