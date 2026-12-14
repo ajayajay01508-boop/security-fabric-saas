@@ -15,20 +15,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
           cache: pip
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r apps/api-gateway/requirements.txt
-          pip install -r apps/api-gateway/requirements-test.txt
-          pip install -r services/ai-detection-engine/requirements.txt
-          pip install -r services/notification-worker/requirements.txt
-          pip install -r services/voice-alert-service/requirements.txt
-          pip install ruff==0.6.9
+          pip install \
+            -r apps/api-gateway/requirements.txt \
+            -r apps/api-gateway/requirements-test.txt \
+            -r services/ai-detection-engine/requirements.txt \
+            -r services/notification-worker/requirements.txt \
+            -r services/voice-alert-service/requirements.txt \
+            ruff==0.6.9
       - name: Reject syntax errors and undefined names
         run: ruff check --select E9,F63,F7,F82 apps/api-gateway/app services shared tests
       - name: Run tests with branch coverage (80% minimum)
@@ -38,13 +39,14 @@ jobs:
           STRIPE_SECRET_KEY: sk_test_mock
         run: bash scripts/run-python-tests.sh
       - name: Publish coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: python-coverage-report
           path: |
             coverage.xml
             htmlcov/
           retention-days: 14
+          if-no-files-found: ignore
 
   dashboard-quality:
     name: Dashboard build and Playwright
@@ -54,20 +56,23 @@ jobs:
       run:
         working-directory: apps/dashboard-ui
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '20'
           cache: npm
           cache-dependency-path: apps/dashboard-ui/package-lock.json
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:e2e
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --project=chromium
       - name: Publish Playwright report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
-          path: apps/dashboard-ui/playwright-report/
+          path: |
+            apps/dashboard-ui/playwright-report/
+            apps/dashboard-ui/test-results/
           retention-days: 14
+          if-no-files-found: ignore

@@ -50,9 +50,9 @@ jobs:
           KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
@@ -62,7 +62,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt onnx
 
-      - name: Run Alembic Migrations (001 -> 002 -> 003)
+      - name: Run Alembic Migrations (001 -> 002 -> 003 -> 004)
         working-directory: apps/api-gateway
         env:
           DATABASE_URL: postgresql+asyncpg://fabric:fabric_secret@127.0.0.1:5432/security_fabric_val
