@@ -76,7 +76,7 @@ async def test_threat_socket_rejects_invalid_token():
 @pytest.mark.asyncio
 async def test_threat_socket_streams_message_and_disconnects(monkeypatch):
     token = jwt.encode(
-        {"sub": "stream-user"}, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM
+        {"sub": "stream-user", "tenant_id": "tenant-1"}, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM
     )
 
     class PubSub:
@@ -85,7 +85,7 @@ async def test_threat_socket_streams_message_and_disconnects(monkeypatch):
 
         async def listen(self):
             yield {"type": "subscribe", "data": "ignored"}
-            yield {"type": "message", "data": '{"severity":"high"}'}
+            yield {"type": "message", "data": '{"severity":"high","tenant_id":"tenant-1"}'}
             await asyncio.sleep(10)
 
         async def unsubscribe(self, channel):
@@ -107,7 +107,7 @@ async def test_threat_socket_streams_message_and_disconnects(monkeypatch):
 
     assert socket.accepted is True
     assert socket.text_messages == ["pong"]
-    assert socket.json_messages == [{"severity": "high"}]
+    assert socket.json_messages == [{"severity": "high", "tenant_id": "tenant-1"}]
     assert pubsub.unsubscribed is True
     assert "stream-user" not in manager.active_connections
 
@@ -122,7 +122,7 @@ async def test_metrics_socket_rejects_invalid_token():
 @pytest.mark.asyncio
 async def test_metrics_socket_sends_snapshot_until_disconnect(monkeypatch):
     token = jwt.encode(
-        {"sub": "metrics-user"}, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM
+        {"sub": "metrics-user", "tenant_id": "tenant-1"}, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM
     )
 
     class Redis:

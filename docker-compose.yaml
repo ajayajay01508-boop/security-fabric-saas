@@ -15,7 +15,7 @@ volumes:
 services:
   # ─── Infrastructure ────────────────────────────────────────────
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: fabric
       POSTGRES_PASSWORD: fabric_secret
@@ -107,6 +107,13 @@ services:
       kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic threat-events --partitions 6 --replication-factor 1
       kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic alert-notifications --partitions 3 --replication-factor 1
       kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic voice-alerts --partitions 2 --replication-factor 1
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic findings.analysis.requested.v1 --partitions 3 --replication-factor 1
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic findings.classified.v1 --partitions 3 --replication-factor 1
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic findings.anomaly.detected.v1 --partitions 3 --replication-factor 1
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic incidents.investigation.requested.v1 --partitions 3 --replication-factor 1
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic incidents.investigation.completed.v1 --partitions 3 --replication-factor 1
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic intelligence.failed.v1 --partitions 3 --replication-factor 1
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic intelligence.dlq.v1 --partitions 3 --replication-factor 1
       echo 'Topics created.'
       "
     networks: [fabric-net]

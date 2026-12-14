@@ -36,7 +36,7 @@ async def setup_db():
     # case so one test cannot exhaust another test's allowance.
     _store.clear()
     async with engine.begin() as conn:
-        from app.models import user, alert, subscription  # noqa: F401
+        from app.models import user, alert, subscription, tenant, audit, cloud, intelligence, attack_graph  # noqa: F401
         await conn.run_sync(Base.metadata.create_all)
     app.dependency_overrides[get_db] = override_get_db
     yield
@@ -88,11 +88,15 @@ async def auth_headers(client, registered_user):
 @pytest_asyncio.fixture
 async def seeded_alert(client, auth_headers):
     """Insert a real alert row for tests that need existing data."""
-    from sqlalchemy import insert
+    from sqlalchemy import select
     from app.models.alert import Alert, SeverityLevel, AlertStatus
+    from app.models.user import User
     import uuid
     async with TestSession() as session:
+        user_res = await session.execute(select(User).where(User.email == "fixture@example.com"))
+        fixture_user = user_res.scalar_one_or_none()
         alert = Alert(
+            tenant_id=fixture_user.tenant_id if fixture_user else None,
             threat_id=str(uuid.uuid4()),
             severity=SeverityLevel.HIGH,
             status=AlertStatus.OPEN,

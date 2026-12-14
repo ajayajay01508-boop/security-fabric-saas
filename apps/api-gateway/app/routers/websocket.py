@@ -49,12 +49,26 @@ def authenticate_ws(token: str) -> str | None:
         return None
 
 
+def authenticate_ws_tenant(token: str) -> tuple[str, str] | None:
+    """Validate JWT and require both sub and tenant_id; fail closed otherwise."""
+    try:
+        payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        user_id = payload.get("sub")
+        tenant_id = payload.get("tenant_id")
+        if not user_id or not tenant_id:
+            return None
+        return str(user_id), str(tenant_id)
+    except JWTError:
+        return None
+
+
 @router.websocket("/threats")
 async def threats_websocket(websocket: WebSocket, token: str = Query(...)):
-    user_id = authenticate_ws(token)
-    if not user_id:
+    auth = authenticate_ws_tenant(token)
+    if not auth:
         await websocket.close(code=4001)
         return
+    user_id, tenant_id = auth
 
     await manager.connect(websocket, user_id)
     pubsub = await redis_client.subscribe("threat-events")
@@ -64,7 +78,8 @@ async def threats_websocket(websocket: WebSocket, token: str = Query(...)):
             async for message in pubsub.listen():
                 if message["type"] == "message":
                     data = json.loads(message["data"])
-                    await websocket.send_json(data)
+                    if data.get("tenant_id") == tenant_id:
+                        await websocket.send_json(data)
 
         listener_task = asyncio.create_task(listen())
 
@@ -84,8 +99,8 @@ async def threats_websocket(websocket: WebSocket, token: str = Query(...)):
 
 @router.websocket("/metrics")
 async def metrics_websocket(websocket: WebSocket, token: str = Query(...)):
-    user_id = authenticate_ws(token)
-    if not user_id:
+    auth = authenticate_ws_tenant(token)
+    if not auth:
         await websocket.close(code=4001)
         return
 

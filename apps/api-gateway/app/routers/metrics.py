@@ -2,12 +2,15 @@
 Prometheus metrics endpoint for the API Gateway.
 Exposes /metrics in the standard Prometheus text format.
 """
+
 from fastapi import APIRouter, Response
 from prometheus_client import (
-    Counter, Histogram, Gauge, generate_latest,
-    CONTENT_TYPE_LATEST, CollectorRegistry, multiprocess
+    CONTENT_TYPE_LATEST,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
 )
-import time
 
 router = APIRouter()
 
@@ -94,6 +97,64 @@ def record_auth_failure(reason: str = "invalid_credentials"):
 
 def ws_connect():
     WS_CONNECTIONS.inc()
+
+
+
+ATTACK_GRAPH_INGEST_DURATION = Histogram(
+    "zeus_attack_graph_ingestion_duration_seconds",
+    "Attack graph ingestion duration in seconds",
+    ["source_mode"],
+    buckets=[0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0],
+)
+
+ATTACK_GRAPH_TRAVERSAL_DURATION = Histogram(
+    "zeus_attack_graph_traversal_duration_seconds",
+    "Attack graph traversal duration in seconds",
+    buckets=[0.005, 0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5],
+)
+
+ATTACK_GRAPH_NODES_GAUGE = Gauge(
+    "zeus_attack_graph_nodes_total",
+    "Latest attack graph node count",
+    ["tenant_id"],
+)
+
+ATTACK_GRAPH_EDGES_GAUGE = Gauge(
+    "zeus_attack_graph_edges_total",
+    "Latest attack graph edge count",
+    ["tenant_id"],
+)
+
+ATTACK_GRAPH_EXPIRED_EDGES = Counter(
+    "zeus_attack_graph_expired_edges_total",
+    "Attack graph edges expired across snapshots",
+)
+
+ATTACK_GRAPH_PATHS_GAUGE = Gauge(
+    "zeus_attack_graph_paths_total",
+    "Latest discovered attack path count",
+    ["tenant_id"],
+)
+
+
+def record_attack_graph_ingestion(
+    *,
+    tenant_id: str,
+    source_mode: str,
+    duration_s: float,
+    traversal_s: float,
+    node_count: int,
+    edge_count: int,
+    expired_count: int,
+    path_count: int,
+) -> None:
+    ATTACK_GRAPH_INGEST_DURATION.labels(source_mode=source_mode).observe(duration_s)
+    ATTACK_GRAPH_TRAVERSAL_DURATION.observe(traversal_s)
+    ATTACK_GRAPH_NODES_GAUGE.labels(tenant_id=tenant_id).set(node_count)
+    ATTACK_GRAPH_EDGES_GAUGE.labels(tenant_id=tenant_id).set(edge_count)
+    if expired_count > 0:
+        ATTACK_GRAPH_EXPIRED_EDGES.inc(expired_count)
+    ATTACK_GRAPH_PATHS_GAUGE.labels(tenant_id=tenant_id).set(path_count)
 
 
 def ws_disconnect():

@@ -1,21 +1,25 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc, func
-from pydantic import BaseModel
+from sqlalchemy import select, desc
+from pydantic import BaseModel, ConfigDict
 from typing import Optional, List
-import csv, io
+import csv
+import io
 from datetime import UTC, datetime
 
 from app.database import get_db
 from app.models.alert import Alert, AlertStatus, SeverityLevel
 from app.models.user import User
-from app.core.security import get_current_active_user
+from app.core.security import get_current_active_user, require_tenant_id
 
 router = APIRouter()
 
 
 class AlertResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
+    tenant_id: Optional[str] = None
     threat_id: str
     severity: SeverityLevel
     status: AlertStatus
@@ -31,9 +35,6 @@ class AlertResponse(BaseModel):
     acknowledged_at: Optional[datetime]
     resolved_at: Optional[datetime]
     created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 class AlertStats(BaseModel):
@@ -59,9 +60,16 @@ async def list_alerts(
     limit: int = Query(50, le=500),
     offset: int = 0,
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_active_user),
 ):
-    query = select(Alert).order_by(desc(Alert.created_at)).limit(limit).offset(offset)
+    tenant_id = require_tenant_id(current_user)
+    query = (
+        select(Alert)
+        .where(Alert.tenant_id == tenant_id)
+        .order_by(desc(Alert.created_at))
+        .limit(limit)
+        .offset(offset)
+    )
     if severity:
         query = query.where(Alert.severity == severity)
     if status:
@@ -85,9 +93,10 @@ async def list_alerts(
 @router.get("/stats", response_model=AlertStats)
 async def get_stats(
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_active_user),
 ):
-    result = await db.execute(select(Alert))
+    tenant_id = require_tenant_id(current_user)
+    result = await db.execute(select(Alert).where(Alert.tenant_id == tenant_id))
     alerts = result.scalars().all()
 
     return AlertStats(
@@ -102,68 +111,23 @@ async def get_stats(
     )
 
 
-@router.get("/{alert_id}", response_model=AlertResponse)
-async def get_alert(
-    alert_id: int,
-    db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_active_user),
-):
-    result = await db.execute(select(Alert).where(Alert.id == alert_id))
-    alert = result.scalar_one_or_none()
-    if not alert:
-        raise HTTPException(status_code=404, detail="Alert not found")
-    return alert
-
-
-@router.patch("/{alert_id}/acknowledge", response_model=AlertResponse)
-async def acknowledge_alert(
-    alert_id: int,
-    body: AcknowledgeRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-):
-    result = await db.execute(select(Alert).where(Alert.id == alert_id))
-    alert = result.scalar_one_or_none()
-    if not alert:
-        raise HTTPException(status_code=404, detail="Alert not found")
-
-    alert.status = AlertStatus.ACKNOWLEDGED
-    alert.acknowledged_by = current_user.id
-    alert.acknowledged_at = datetime.now(UTC)
-    await db.commit()
-    await db.refresh(alert)
-    return alert
-
-
-@router.patch("/{alert_id}/resolve", response_model=AlertResponse)
-async def resolve_alert(
-    alert_id: int,
-    db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_active_user),
-):
-    result = await db.execute(select(Alert).where(Alert.id == alert_id))
-    alert = result.scalar_one_or_none()
-    if not alert:
-        raise HTTPException(status_code=404, detail="Alert not found")
-
-    alert.status = AlertStatus.RESOLVED
-    alert.resolved_at = datetime.now(UTC)
-    await db.commit()
-    await db.refresh(alert)
-    return alert
-
-
 @router.get("/export")
 async def export_alerts_csv(
     severity: Optional[SeverityLevel] = None,
     status: Optional[AlertStatus] = None,
     limit: int = Query(1000, le=5000),
     db: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_active_user),
 ):
-    """Export alerts as CSV for offline analysis."""
+    """Export tenant-scoped alerts as CSV for offline analysis."""
     from fastapi.responses import StreamingResponse
-    query = select(Alert).order_by(desc(Alert.created_at)).limit(limit)
+    tenant_id = require_tenant_id(current_user)
+    query = (
+        select(Alert)
+        .where(Alert.tenant_id == tenant_id)
+        .order_by(desc(Alert.created_at))
+        .limit(limit)
+    )
     if severity:
         query = query.where(Alert.severity == severity)
     if status:
@@ -192,3 +156,63 @@ async def export_alerts_csv(
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=alerts.csv"},
     )
+
+
+@router.get("/{alert_id}", response_model=AlertResponse)
+async def get_alert(
+    alert_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    tenant_id = require_tenant_id(current_user)
+    result = await db.execute(
+        select(Alert).where(Alert.id == alert_id, Alert.tenant_id == tenant_id)
+    )
+    alert = result.scalar_one_or_none()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    return alert
+
+
+@router.patch("/{alert_id}/acknowledge", response_model=AlertResponse)
+async def acknowledge_alert(
+    alert_id: int,
+    body: AcknowledgeRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    tenant_id = require_tenant_id(current_user)
+    result = await db.execute(
+        select(Alert).where(Alert.id == alert_id, Alert.tenant_id == tenant_id)
+    )
+    alert = result.scalar_one_or_none()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    alert.status = AlertStatus.ACKNOWLEDGED
+    alert.acknowledged_by = current_user.id
+    alert.acknowledged_at = datetime.now(UTC)
+    await db.commit()
+    await db.refresh(alert)
+    return alert
+
+
+@router.patch("/{alert_id}/resolve", response_model=AlertResponse)
+async def resolve_alert(
+    alert_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    tenant_id = require_tenant_id(current_user)
+    result = await db.execute(
+        select(Alert).where(Alert.id == alert_id, Alert.tenant_id == tenant_id)
+    )
+    alert = result.scalar_one_or_none()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    alert.status = AlertStatus.RESOLVED
+    alert.resolved_at = datetime.now(UTC)
+    await db.commit()
+    await db.refresh(alert)
+    return alert

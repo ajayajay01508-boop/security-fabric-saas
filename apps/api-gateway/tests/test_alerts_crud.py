@@ -5,9 +5,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import TestSession
 
 
-async def insert_alert(severity=SeverityLevel.HIGH, status=AlertStatus.OPEN, classification="Test Threat"):
+async def insert_alert(severity=SeverityLevel.HIGH, status=AlertStatus.OPEN, classification="Test Threat", tenant_id=None):
+    from sqlalchemy import select
+    from app.models.user import User
     async with TestSession() as session:
+        if tenant_id is None:
+            res = await session.execute(select(User.tenant_id).limit(1))
+            tenant_id = res.scalar_one_or_none()
         alert = Alert(
+            tenant_id=tenant_id,
             threat_id=str(uuid.uuid4()),
             severity=severity,
             status=status,
