@@ -1,6 +1,7 @@
 """Phase 1.5 TDD security tests: Strict multi-tenant isolation across all query paths."""
 import json
 import uuid
+
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
@@ -156,8 +157,9 @@ async def test_cross_tenant_alerts_incidents_and_analytics_isolated(client):
 @pytest.mark.asyncio
 async def test_websocket_threats_filters_by_tenant_id(monkeypatch):
     from fastapi.testclient import TestClient
+
     from app.main import app
-    from app.services import redis_service, kafka_service
+    from app.services import kafka_service, redis_service
 
     class FakePubSub:
         def __init__(self, messages):
@@ -184,6 +186,7 @@ async def test_websocket_threats_filters_by_tenant_id(monkeypatch):
     async def _noop(): return None
     monkeypatch.setattr(kafka_service.kafka_producer, "start", _noop)
     monkeypatch.setattr(kafka_service.kafka_producer, "stop", _noop)
+    monkeypatch.setattr("app.main.init_db", _noop)
     monkeypatch.setattr(redis_service.redis_client, "subscribe", fake_subscribe)
 
     token_a = create_access_token({"sub": "1", "tenant_id": t_a})
